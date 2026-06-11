@@ -1,0 +1,87 @@
+Created At: 2026-06-10T15:57:25Z
+Completed At: 2026-06-10T15:57:25Z
+File Path: `file:///d:/MyProject/AfterMe-Project/server.ts`
+Total Lines: 1710
+Total Bytes: 63673
+Showing lines 1 to 800
+The following code has been modified to include a line number before every line, in the format: <line_number>: <original_line>. Please note that any changes targeting the original code should remove the line number, colon, and leading space.
+1: import { config } from 'dotenv';
+2: config({ path: '.env.local' });
+3: config(); // fallback ke .env jika ada
+4: import express, { type Request, type Response } from 'express';
+5: import http from 'http';
+6: import { createServer as createViteServer } from 'vite';
+7: import { v4 as uuidv4 } from 'uuid';
+8: import { createClient } from '@supabase/supabase-js';
+9: import { GoogleGenAI } from '@google/genai';
+10: import type { User as SupabaseUser } from '@supabase/supabase-js';
+11: 
+12: const ai = process.env.GEMINI_API_KEY
+13:   ? new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY })
+14:   : null;
+15: 
+16: if (!ai) {
+17:   console.warn('WARNING: GEMINI_API_KEY is not set. AI Studio features will run in offline/fallback mode.');
+18: }
+19: 
+20: // ── Supabase client ──────────────────────────────────────────
+21: const supabaseUrl = process.env.SUPABASE_URL!;
+22: const supabaseAnonKey = process.env.SUPABASE_ANON_KEY!;
+23: const supabaseServerKey = process.env.SUPABASE_SERVICE_ROLE_KEY || supabaseAnonKey;
+24: 
+25: if (!process.env.SUPABASE_SERVICE_ROLE_KEY) {
+26:   console.warn('WARNING: SUPABASE_SERVICE_ROLE_KEY is not set. Server data access falls back to anon key; keep RLS disabled only for local MVP demos.');
+27: }
+28: 
+29: const supabase = createClient(supabaseUrl, supabaseServerKey);
+30: const supabaseAuth = createClient(supabaseUrl, supabaseAnonKey);
+31: 
+32: type AuthedRequest = Request & {
+33:   authUser?: SupabaseUser;
+34: };
+35: 
+36: // Subscribe to public postgres changes in Supa
+<truncated 30171 bytes>
+ams.id);
+760:     if (!ownerContext) return;
+761: 
+762:     const { data: biz } = await supabase
+763:       .from('businesses')
+764:       .select('notification_settings')
+765:       .eq('id', req.params.id)
+766:       .single();
+767: 
+768:     if (!biz) return res.status(404).json({ error: 'Business not found' });
+769: 
+770:     const currentSettings = parseNotificationSettings(biz.notification_settings);
+771:     const incomingSettings = { ...(req.body ?? {}) };
+772:     delete incomingSettings.planId;
+773: 
+774:     const wantsAiStudio = ['aiEnabled', 'aiModel', 'aiTemperature', 'aiSystemInstruction']
+775:       .some(key => Object.prototype.hasOwnProperty.call(incomingSettings, key));
+776:     if (wantsAiStudio && !ownerContext.entitlements.canUseAiStudio) {
+777:       return res.status(403).json({ error: 'AI CS Studio tersedia mulai paket Growth.' });
+778:     }
+779: 
+780:     if (incomingSettings.cmsConfig && !ownerContext.entitlements.canUseCustomization) {
+781:       return res.status(403).json({ error: 'Mini CMS tersedia di paket Pro.' });
+782:     }
+783: 
+784:     const merged = { ...currentSettings, ...incomingSettings, planId: currentSettings.planId };
+785:     const { error } = await supabase
+786:       .from('businesses')
+787:       .update({ notification_settings: merged })
+788:       .eq('id', req.params.id);
+789: 
+790:     if (error) return res.status(500).json({ error: error.message });
+791:     broadcastUpdate();
+792:     res.json(merged);
+793:   });
+794: 
+795:   // ── GET /api/businesses/:id/slots ───────────────────────
+796:   app.get('/api/businesses/:id/slots', async (req, res) => {
+797:     const { data: appts } = await supabase
+798:       .from('appointments')
+799:       .select('date, time')
+800:       .eq('business_id', req.params.id)
+The above content does NOT show the entire file contents. If you need to view any lines of the file which were not shown to complete your task, call this tool again to view those lines.

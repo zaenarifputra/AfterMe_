@@ -1,0 +1,49 @@
+@import url('https://fonts.googleapis.com/css2?family=Google+Sans:wght@300;400;500;600;700&display=swap');
+@import "tailwindcss";
+
+@custom-variant dark (&:is(.dark, .dark *));
+@variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: "Google Sans", ui-sans-serif, system-ui, sans-serif;
+}
+
+@layer base {
+  :root {
+    --bg-main: #FFFFFF;
+    --text-main: #1D1D1F;
+    --text-secondary: #86868B;
+    --border-color: #E5E5EA;
+    --accent: #000000;
+    --accent-light: #F5F5F7;
+  }
+
+  .dark {
+    --bg-main: #131314;
+    --text-main: #E3E3E3;
+    --text-secondary: #C4C7C5;
+    --border-color: #444746;
+    --accent: #A8C7FA;
+    --accent-light: #1E1F20;
+  }
+  
+  body {
+    background-color: var(--bg-main);
+    color: var(--text-main);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    min-height: 100vh;
+    min-height: 100dvh;
+  }
+}
+
+@layer utilities {
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+}
