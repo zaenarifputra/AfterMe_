@@ -45,13 +45,34 @@ function getDefaultCmsComponents(locale: 'en' | 'id'): CmsComponentConfig[] {
 export function OwnerOnboarding() {
   const { user, addBusiness } = useApp();
   const { locale } = useI18n();
+  const ownerDraft = useMemo(() => {
+    try {
+      const raw = localStorage.getItem('afterme_owner_onboarding_draft');
+      return raw ? JSON.parse(raw) as Partial<{
+        name: string;
+        category: string;
+        address: string;
+        description: string;
+      }> : {};
+    } catch {
+      return {};
+    }
+  }, []);
+  const selectedPlanDraft = useMemo(() => {
+    try {
+      const raw = localStorage.getItem('afterme_selected_plan');
+      return raw === 'starter' || raw === 'growth' || raw === 'pro' ? raw : null;
+    } catch {
+      return null;
+    }
+  }, []);
 
-  const [selectedPlan, setSelectedPlan] = useState<OnboardingPlanId | null>(null);
-  const [newBizName, setNewBizName] = useState('');
-  const [newBizDesc, setNewBizDesc] = useState('');
-  const [newBizCategory, setNewBizCategory] = useState('Services');
+  const [selectedPlan, setSelectedPlan] = useState<OnboardingPlanId | null>(selectedPlanDraft);
+  const [newBizName, setNewBizName] = useState(ownerDraft.name ?? '');
+  const [newBizDesc, setNewBizDesc] = useState(ownerDraft.description ?? '');
+  const [newBizCategory, setNewBizCategory] = useState(ownerDraft.category ?? 'Services');
   const [newBizHours, setNewBizHours] = useState('09:00 - 18:00');
-  const [newBizAddress, setNewBizAddress] = useState('');
+  const [newBizAddress, setNewBizAddress] = useState(ownerDraft.address ?? '');
   const [isOnboardingSubmitting, setIsOnboardingSubmitting] = useState(false);
   const [onboardingError, setOnboardingError] = useState('');
 
@@ -83,12 +104,16 @@ export function OwnerOnboarding() {
           enabled: true,
           minutesBefore: 60,
           messageTemplate: 'Reminder: Your appointment at {business} is at {time}.',
-          planId: selectedPlan ?? 'starter',
+          planId: 'starter',
           cmsConfig: {
             components: getDefaultCmsComponents(locale),
           },
         }
       });
+      localStorage.removeItem('afterme_owner_onboarding_draft');
+      if (selectedPlan && selectedPlan !== 'starter') {
+        localStorage.setItem('afterme_pending_plan_checkout', selectedPlan);
+      }
     } catch (err: any) {
       setOnboardingError(err.message || 'Gagal membuat profil bisnis.');
     } finally {
@@ -202,6 +227,13 @@ export function OwnerOnboarding() {
                   {locale === 'id' ? 'Paket Dipilih' : 'Selected Plan'}
                 </p>
                 <p className="text-sm font-black text-slate-900 dark:text-white mt-0.5">{activePlan.name} - {activePlan.price}</p>
+                {selectedPlan !== 'starter' && (
+                  <p className="mt-1 text-[11px] font-bold text-blue-700 dark:text-blue-200">
+                    {locale === 'id'
+                      ? 'Pembayaran Midtrans dilakukan setelah profil UMKM dibuat.'
+                      : 'Midtrans payment starts after the business profile is created.'}
+                  </p>
+                )}
               </div>
               <button
                 type="button"

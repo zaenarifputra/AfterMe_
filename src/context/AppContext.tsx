@@ -149,6 +149,17 @@ function normalizeAuthError(message?: string) {
   return rawMessage;
 }
 
+async function readArrayResponse<T>(response: Response, fallback: T[] = []): Promise<T[]> {
+  const data = await response.json().catch(() => fallback);
+  if (response.ok && Array.isArray(data)) return data;
+  if (!response.ok) {
+    console.warn('API returned a non-success response:', response.url, data);
+  } else {
+    console.warn('API returned a non-array response:', response.url, data);
+  }
+  return fallback;
+}
+
 export function AppProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [locale, setLocaleState] = useState<Locale>('en');
@@ -506,7 +517,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const refreshData = async () => {
     try {
       const bizRes = await fetch('/api/businesses');
-      const bizData = await bizRes.json();
+      const bizData = await readArrayResponse<Business>(bizRes);
       setBusinesses(bizData);
 
       if (user) {
@@ -518,18 +529,18 @@ export function AppProvider({ children }: { children: ReactNode }) {
           fetch(`/api/users/${user.id}/preferences`, { headers: authHeaders }),
           fetch(`/api/users/${user.id}/favorites`, { headers: authHeaders })
         ]);
-        const qData = await qRes.json();
-        const aData = await aRes.json();
-        const mData = await mRes.json();
+        const qData = await readArrayResponse<QueueItem>(qRes);
+        const aData = await readArrayResponse<Appointment>(aRes);
+        const mData = await readArrayResponse<Message>(mRes);
         const prefData = prefRes.ok ? await prefRes.json() : null;
-        const favData = favRes.ok ? await favRes.json() : [];
+        const favData = await readArrayResponse<string>(favRes);
         const activeBusinessIds = Array.from(
-          new Set((qData as QueueItem[]).map(q => q.businessId))
+          new Set(qData.map(q => q.businessId))
         );
         const queuePairs = await Promise.all(
           activeBusinessIds.map(async (businessId) => {
             const res = await fetch(`/api/queues/business/${businessId}`, { headers: authHeaders });
-            const queues = res.ok ? await res.json() : [];
+            const queues = await readArrayResponse<QueueItem>(res);
             return [businessId, queues] as const;
           })
         );

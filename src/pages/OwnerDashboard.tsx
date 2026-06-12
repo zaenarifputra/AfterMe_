@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Activity, BarChart3, Calendar, FileText, Sliders, Sparkles, Store, Users, ChevronLeft, ChevronRight, LogOut } from 'lucide-react';
+import { Activity, BarChart3, Calendar, CreditCard, FileText, Sliders, Sparkles, Store, Users, ChevronLeft, ChevronRight, LogOut } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import type { Appointment, Business, BusinessPlanId, BusinessPlanOwnerFeature, QueueItem, Service, ServicePayload } from '../types';
@@ -11,6 +11,7 @@ import { OwnerAiStudio } from './owner/OwnerAiStudio';
 import { OwnerAppointments } from './owner/OwnerAppointments';
 import { OwnerChatDialog } from './owner/OwnerChatDialog';
 import { OwnerCustomization } from './owner/OwnerCustomization';
+import { OwnerBilling } from './owner/OwnerBilling';
 import { OwnerOnboarding } from './owner/OwnerOnboarding';
 import { OwnerOperations } from './owner/OwnerOperations';
 import { OwnerOverview } from './owner/OwnerOverview';
@@ -151,6 +152,7 @@ export function OwnerDashboard({ onExit }: { onExit?: () => void }) {
     { id: 'reports', label: locale === 'id' ? 'Laporan Analisis' : 'Analytics & Charts', mobileLabel: 'Reports', icon: BarChart3 },
     { id: 'operations', label: locale === 'id' ? 'Enterprise Hub' : 'Enterprise Modules', mobileLabel: 'Modules', icon: Activity },
     { id: 'customization', label: locale === 'id' ? 'Mini CMS & Tema' : 'Mini CMS & Theme', mobileLabel: 'CMS', icon: Sliders },
+    { id: 'billing', label: locale === 'id' ? 'Paket & Billing' : 'Plan & Billing', mobileLabel: 'Billing', icon: CreditCard },
     { id: 'ai_studio', label: 'AI CS Studio', mobileLabel: 'AI Studio', icon: Sparkles },
   ], [locale]);
   const visibleOwnerTabs = useMemo(
@@ -230,6 +232,16 @@ export function OwnerDashboard({ onExit }: { onExit?: () => void }) {
       setActiveOpModule(null);
     }
   }, [activeTab, allowedOwnerFeatures, biz]);
+
+  useEffect(() => {
+    if (!biz) return;
+    const pendingPlan = localStorage.getItem('afterme_pending_plan_checkout');
+    if (pendingPlan === 'growth' || pendingPlan === 'pro') {
+      setActiveTab('billing');
+      setMobileViewMode('content');
+      localStorage.removeItem('afterme_pending_plan_checkout');
+    }
+  }, [biz?.id]);
 
   useEffect(() => {
     if (!biz) return;
@@ -701,6 +713,15 @@ export function OwnerDashboard({ onExit }: { onExit?: () => void }) {
                 isSavingProfile={isSavingProfile}
                 profileSuccess={profileSuccess}
                 profileError={profileError}
+              />
+            )}
+            {activeTab === 'billing' && (
+              <OwnerBilling
+                locale={locale}
+                biz={biz}
+                activePlanId={activePlanId}
+                businessPlans={businessPlans}
+                refreshData={refreshData}
               />
             )}
             {activeTab === 'ai_studio' && (

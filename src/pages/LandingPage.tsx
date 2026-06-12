@@ -147,6 +147,17 @@ export function LandingPage({ onLogin, onBack, onSetView }: LandingPageProps) {
   const handleRegSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setRegSubmitted(true);
+    try {
+      localStorage.setItem('afterme_owner_onboarding_draft', JSON.stringify({
+        name: regForm.businessName,
+        category: regForm.category,
+        address: regForm.address,
+        description: regForm.description,
+        ownerName: regForm.ownerName,
+        whatsapp: regForm.whatsapp,
+      }));
+      localStorage.setItem('afterme_selected_plan', 'growth');
+    } catch {}
     handleOpenStoreFlow();
   };
 
@@ -250,8 +261,8 @@ export function LandingPage({ onLogin, onBack, onSetView }: LandingPageProps) {
                 </>
               ) : (
                 <>
-                  Skip the wait. <br />
-                  <span className="text-slate-400 dark:text-slate-500 font-bold">Arrive on time.</span>
+                  Digital queues. <br />
+                  <span className="text-slate-400 dark:text-slate-500 font-bold">Real-time service flow.</span>
                 </>
               )}
             </h1>
@@ -260,7 +271,7 @@ export function LandingPage({ onLogin, onBack, onSetView }: LandingPageProps) {
             <p className="text-[15px] sm:text-[17px] text-slate-500 dark:text-[#C4C7C5] max-w-xl mx-auto leading-relaxed font-normal">
               {locale === 'id' 
                 ? 'Temukan antrean tercepat di dekat Anda dan bergabung dari mana saja. Selamat datang di masa depan mengantre. Dirancang untuk mereka yang menghargai waktu.'
-                : 'Find the fastest queue near you and join from anywhere. Welcome to the future of waiting. Designed for those who value their time.'
+                : 'AfterMe helps customers join queues, book appointments, chat with merchants, and track service updates from one public store page.'
               }
             </p>
 
@@ -296,19 +307,19 @@ export function LandingPage({ onLogin, onBack, onSetView }: LandingPageProps) {
           <div className="flex flex-wrap items-center justify-center gap-10 sm:gap-16 md:gap-20 text-slate-500 dark:text-slate-400">
             <div className="flex items-center gap-2 hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer">
               <Coffee size={22} className="stroke-[1.5]" />
-              <span className="font-semibold text-lg tracking-tight">CoffeeCo</span>
+              <span className="font-semibold text-lg tracking-tight">{locale === 'id' ? 'Barbershop' : 'Barbershop'}</span>
             </div>
             <div className="flex items-center gap-2 hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer">
               <Dumbbell size={22} className="stroke-[1.5]" />
-              <span className="font-semibold text-lg tracking-tight">FitStudio</span>
+              <span className="font-semibold text-lg tracking-tight">{locale === 'id' ? 'Klinik' : 'Clinics'}</span>
             </div>
             <div className="flex items-center gap-2 hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer">
               <Sprout size={22} className="stroke-[1.5]" />
-              <span className="font-semibold text-lg tracking-tight">AuraSpa</span>
+              <span className="font-semibold text-lg tracking-tight">{locale === 'id' ? 'Salon & Spa' : 'Salon & Spa'}</span>
             </div>
             <div className="flex items-center gap-2 hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer">
               <Utensils size={22} className="stroke-[1.5]" />
-              <span className="font-semibold text-lg tracking-tight">BistroX</span>
+              <span className="font-semibold text-lg tracking-tight">{locale === 'id' ? 'Kafe & Resto' : 'Cafes & Restaurants'}</span>
             </div>
           </div>
         </div>
@@ -318,10 +329,10 @@ export function LandingPage({ onLogin, onBack, onSetView }: LandingPageProps) {
       <section className="px-6 mb-12">
         <div className="max-w-4xl mx-auto border-b border-gray-200 dark:border-[#444746] flex flex-wrap justify-center sm:justify-start gap-8">
           {[
-            { id: 'fitur', label: locale === 'id' ? 'Fitur Toko' : 'Store Features' },
-            { id: 'roi', label: locale === 'id' ? 'Kalkulator ROI' : 'ROI Calculator' },
-            { id: 'harga', label: locale === 'id' ? 'Harga Paket' : 'Pricing Plans' },
-            { id: 'sandbox', label: locale === 'id' ? 'Live Demo Sandbox' : 'Live Demo Sandbox' },
+            { id: 'fitur', label: locale === 'id' ? 'Fitur AfterMe' : 'AfterMe Features' },
+            { id: 'roi', label: locale === 'id' ? 'Simulasi ROI' : 'ROI Simulation' },
+            { id: 'harga', label: locale === 'id' ? 'Paket Owner' : 'Owner Plans' },
+            { id: 'sandbox', label: locale === 'id' ? 'Demo Antrean' : 'Queue Demo' },
           ].map(tab => (
             <button
               key={tab.id}
@@ -363,12 +374,12 @@ export function LandingPage({ onLogin, onBack, onSetView }: LandingPageProps) {
                 <h2 className="text-[32px] md:text-[42px] font-black tracking-tight leading-tight bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 dark:from-white dark:via-blue-100 dark:to-white bg-clip-text text-transparent">
                   {locale === 'id' 
                     ? 'Tingkatkan Layanan & Majukan Bisnis Anda Bersama AfterMe' 
-                    : 'Elevate Services & Grow Your Business with AfterMe'}
+                    : 'Manage Queues, Bookings, Store Pages, and Customer Chats in AfterMe'}
                 </h2>
                 <p className="text-sm md:text-[16px] text-slate-500 dark:text-[#C4C7C5] leading-relaxed max-w-2xl mx-auto font-medium">
                   {locale === 'id'
                     ? 'Dirancang khusus untuk pemilik usaha (Barbershop, Klinik, Kafe, Jasa, dll.) yang ingin mendigitalisasi antrean fisik. AfterMe memudahkan staf mengelola panggilan pelanggan secara realtime sekaligus menghemat waktu berharga pelanggan Anda.'
-                    : 'Designed specifically for business owners (Barbershops, Clinics, Cafes, Services, etc.) wanting to digitize physical queue flows. AfterMe makes it easy for staff to call customers in realtime while saving your clients\' valuable waiting time.'}
+                    : 'Designed for merchants that need a public store website, digital queue, appointment booking, customer chat, owner dashboard, analytics, and subscription plans in one connected system.'}
                 </p>
               </div>
 
@@ -381,12 +392,12 @@ export function LandingPage({ onLogin, onBack, onSetView }: LandingPageProps) {
                       <Store size={24} />
                     </div>
                     <h3 className="text-[20px] font-black text-slate-850 dark:text-white mb-3 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors duration-250">
-                      {locale === 'id' ? 'Dasbor Konter Virtual' : 'Virtual Counter Dashboard'}
+                      {locale === 'id' ? 'Dasbor Owner Realtime' : 'Realtime Owner Dashboard'}
                     </h3>
                     <p className="text-sm text-slate-500 dark:text-[#C4C7C5] mb-6 leading-relaxed">
                       {locale === 'id' 
-                        ? 'Kelola antrean dari banyak counter secara mandiri. Panggil pelanggan dengan satu klik dan lihat antrean berjalan secara otomatis.'
-                        : 'Manage queues from multiple counters independently. Call customers with one click and see the queue update automatically.'}
+                        ? 'Kelola antrean, janji temu, layanan, chat pelanggan, laporan, dan link toko publik dari satu dashboard owner.'
+                        : 'Manage queues, appointments, services, customer chat, reports, and public store links from one owner dashboard.'}
                     </p>
                   </div>
                   <ul className="space-y-3 text-sm text-slate-650 dark:text-[#C4C7C5] pt-4 border-t border-slate-100 dark:border-slate-800/60">
@@ -408,18 +419,18 @@ export function LandingPage({ onLogin, onBack, onSetView }: LandingPageProps) {
                       <Smartphone size={24} />
                     </div>
                     <h3 className="text-[20px] font-black text-slate-850 dark:text-white mb-3 group-hover:text-purple-600 dark:group-hover:text-purple-400 transition-colors duration-250">
-                      {locale === 'id' ? 'Check-In QR Tanpa Aplikasi' : 'No-App QR Check-In'}
+                      {locale === 'id' ? 'Website Toko & Link Publik' : 'Public Store Website & Link'}
                     </h3>
                     <p className="text-sm text-slate-500 dark:text-[#C4C7C5] mb-6 leading-relaxed">
                       {locale === 'id'
-                        ? 'Klien tidak perlu download aplikasi apapun di Play Store / App Store. Cukup scan kode QR di pintu outlet Anda untuk langsung mengantre secara instan.'
-                        : 'Clients don\'t need to download any app from the Play Store / App Store. Simply scan the QR code at your outlet\'s door to queue instantly.'}
+                        ? 'Setiap toko punya halaman publik sendiri berisi profil, layanan, galeri, chat, booking, dan antrean. Owner bisa mengatur slug seperti toko.afterme.my.id.'
+                        : 'Every merchant gets a public store page with profile, services, gallery, chat, booking, and queue access. Owners can manage slugs such as store.afterme.my.id.'}
                     </p>
                   </div>
                   <ul className="space-y-3 text-sm text-slate-650 dark:text-[#C4C7C5] pt-4 border-t border-slate-100 dark:border-slate-800/60">
                     <li className="flex items-center gap-3">
                       <CheckCircle2 size={16} className="text-emerald-500 dark:text-emerald-400 group-hover:scale-110 transition-transform shrink-0" /> 
-                      <span className="font-bold text-slate-700 dark:text-[#E3E3E3]">{locale === 'id' ? 'Antrean Tanpa Instal Aplikasi' : 'No-App Instant Queuing'}</span>
+                      <span className="font-bold text-slate-700 dark:text-[#E3E3E3]">{locale === 'id' ? 'Subdomain / Slug Toko' : 'Store Slug / Subdomain'}</span>
                     </li>
                     <li className="flex items-center gap-3">
                       <CheckCircle2 size={16} className="text-emerald-500 dark:text-emerald-400 group-hover:scale-110 transition-transform shrink-0" /> 
@@ -439,8 +450,8 @@ export function LandingPage({ onLogin, onBack, onSetView }: LandingPageProps) {
                     </h3>
                     <p className="text-sm text-slate-500 dark:text-[#C4C7C5] mb-6 leading-relaxed">
                       {locale === 'id'
-                        ? 'Pantau jam-jam tersibuk, waktu pelayanan per staf, performa counter, dan kepuasan audiens dalam representasi grafik analitik profesional.'
-                        : 'Monitor peak hours, service time per staff, counter performance, and audience satisfaction in professional analytical charts.'}
+                        ? 'Pantau riwayat antrean, pendapatan layanan, performa booking, aktivitas pelanggan, dan ekspor CSV untuk owner.'
+                        : 'Track queue history, service revenue, booking performance, customer activity, and CSV exports for owners.'}
                     </p>
                   </div>
                   <ul className="space-y-3 text-sm text-slate-650 dark:text-[#C4C7C5] pt-4 border-t border-slate-100 dark:border-slate-800/60">
@@ -460,12 +471,12 @@ export function LandingPage({ onLogin, onBack, onSetView }: LandingPageProps) {
               <div className="max-w-2xl mx-auto bg-white dark:bg-[#1E1F20] rounded-[32px] p-8 sm:p-12 shadow-[0_20px_40px_-15px_rgba(0,0,0,0.08)] border border-gray-200/60 dark:border-[#444746]">
                 <div className="text-center mb-8">
                   <h2 className="text-[28px] font-black tracking-tight text-black dark:text-white">
-                    {locale === 'id' ? 'Daftarkan Bisnis Anda Sekarang' : 'Register Your Business Now'}
+                    {locale === 'id' ? 'Daftarkan Toko Anda di AfterMe' : 'Register Your Store on AfterMe'}
                   </h2>
                   <p className="text-sm text-gray-500 dark:text-[#C4C7C5] mt-2">
                     {locale === 'id' 
-                      ? 'Hanya butuh 2 menit untuk membuat sistem antrean kustom Anda. Buktikan peningkatan kepuasan pelanggan!'
-                      : 'It only takes 2 minutes to create your custom queuing system. Prove the increase in customer satisfaction!'}
+                      ? 'Isi data awal toko, pilih paket, lalu lanjutkan ke dashboard owner untuk mengaktifkan antrean, booking, dan link toko publik.'
+                      : 'Fill in your store draft, choose a plan, then continue to the owner dashboard to activate queues, bookings, and your public store link.'}
                   </p>
                 </div>
 
@@ -614,35 +625,35 @@ export function LandingPage({ onLogin, onBack, onSetView }: LandingPageProps) {
                   {[
                     {
                       q: locale === 'id' 
-                        ? "Bagaimana pelanggan bergabung dengan antrean saya?" 
-                        : "How do customers join my queue?",
+                        ? "Apakah setiap toko punya website publik sendiri?" 
+                        : "Does every store get its own public website?",
                       a: locale === 'id'
-                        ? "Pelanggan dapat memindai kode QR unik di outlet Anda, atau mencarinya langsung di aplikasi web AfterMe dari mana saja."
-                        : "Customers can scan the unique QR code at your outlet, or search for it directly on the AfterMe web app from anywhere."
+                        ? "Ya. Setiap toko memiliki halaman publik berisi profil, layanan, galeri, booking, chat, dan antrean. Link toko bisa memakai slug seperti nama-toko.afterme.my.id."
+                        : "Yes. Every merchant gets a public page with profile, services, gallery, booking, chat, and queue access. Store links can use slugs such as store-name.afterme.my.id."
                     },
                     {
                       q: locale === 'id'
-                        ? "Apakah saya membutuhkan hardware khusus seperti printer tiket?"
-                        : "Do I need special hardware like a ticket printer?",
+                        ? "Apa bedanya paket gratis dan berbayar?"
+                        : "What is the difference between free and paid plans?",
                       a: locale === 'id'
-                        ? "Tidak. AfterMe adalah SaaS berbasis mobile & cloud. Anda hanya butuh smartphone, tablet, atau laptop untuk mengelola antrean. Sangat hemat biaya!"
-                        : "No. AfterMe is a mobile & cloud-based SaaS. You only need a smartphone, tablet, or laptop to manage the queue. Extremely cost-effective!"
+                        ? "Paket gratis dapat mulai memakai antrean dan link toko, tetapi edit slug dibatasi 2 kali. Paket Growth/Pro membuka fitur lebih lengkap seperti laporan, AI CS Studio, dan kustomisasi lanjutan."
+                        : "The free plan can start using queues and public store links, but slug edits are limited to 2 times. Growth/Pro unlock richer features such as reports, AI CS Studio, and advanced customization."
                     },
                     {
                       q: locale === 'id'
-                        ? "Dapatkah AfterMe mengirimkan notifikasi otomatis?"
-                        : "Can AfterMe send automatic notifications?",
+                        ? "Apakah pembayaran paket owner diproses otomatis?"
+                        : "Are owner plan payments processed automatically?",
                       a: locale === 'id'
-                        ? "Tentu. AfterMe secara digital memperbarui antrean secara real-time dan dapat mengirimkan pengingat ketika giliran mereka hampir tiba agar mereka segera kembali."
-                        : "Of course. AfterMe digitally updates the queue in real-time and can send reminders when their turn is near so they can return promptly."
+                        ? "Rencana production memakai Midtrans Snap. Pembayaran, status transaksi, dan webhook diproses di backend agar server key tetap aman."
+                        : "The production plan uses Midtrans Snap. Payments, transaction status, and webhooks are processed in the backend so the server key stays secure."
                     },
                     {
                       q: locale === 'id'
-                        ? "Apakah ada masa percobaan gratis?"
-                        : "Is there a free trial period?",
+                        ? "Apakah perlu hosting cPanel untuk backend?"
+                        : "Do I need cPanel hosting for the backend?",
                       a: locale === 'id'
-                        ? "Ya, kami menyediakan uji coba gratis penuh selama 14 hari tanpa diperlukan kartu kredit. Anda dapat mencoba semua fitur Pro kami."
-                        : "Yes, we provide a full 14-day free trial with no credit card required. You can try all our Pro features."
+                        ? "Jika memakai Azure App Service, tidak perlu hosting cPanel. Jika memakai cPanel, Anda harus menjalankan Node.js App agar API Express, Supabase auth, webhook, dan multitenant tetap berjalan."
+                        : "If you use Azure App Service, cPanel hosting is not required. If you use cPanel, you must run a Node.js App so the Express API, Supabase auth, webhooks, and multitenancy keep working."
                     }
                   ].map((faq, idx) => (
                     <div 
@@ -1177,8 +1188,8 @@ export function LandingPage({ onLogin, onBack, onSetView }: LandingPageProps) {
             </div>
             <p className="text-sm text-slate-500 dark:text-[#C4C7C5] leading-relaxed max-w-sm">
               {locale === 'id'
-                ? 'Platform antrean cerdas yang membantu Anda menghemat waktu dan mengelola jadwal dengan lebih efisien di era modern.'
-                : 'A smart queuing platform that helps you save time and manage schedules more efficiently in the modern era.'}
+                ? 'Platform antrean, booking, website toko publik, dan dashboard owner untuk UMKM modern.'
+                : 'A queue, booking, public store website, and owner dashboard platform for modern merchants.'}
             </p>
             <div className="flex items-center gap-3">
               <a 
@@ -1384,8 +1395,8 @@ export function LandingPage({ onLogin, onBack, onSetView }: LandingPageProps) {
         <div className="max-w-7xl mx-auto px-6 pt-8 border-t border-slate-200/60 dark:border-[#444746] flex flex-col sm:flex-row items-center justify-between gap-4 text-xs font-medium text-slate-400 dark:text-slate-500">
           <p>
             {locale === 'id' 
-              ? '© 2024 AfterMe. Seluruh hak cipta dilindungi.' 
-              : '© 2024 AfterMe. All rights reserved.'}
+              ? '© 2026 AfterMe. Seluruh hak cipta dilindungi.' 
+              : '© 2026 AfterMe. All rights reserved.'}
           </p>
           <div 
             onClick={() => setLocale(locale === 'id' ? 'en' : 'id')}

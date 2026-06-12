@@ -32,6 +32,7 @@ export type BusinessPlanOwnerFeature =
   | 'reports'
   | 'operations'
   | 'customization'
+  | 'billing'
   | 'ai_studio';
 
 export interface BusinessPlan {
@@ -105,6 +106,13 @@ export interface Business {
     aiTemperature?: number;
     aiSystemInstruction?: string;
     planId?: BusinessPlanId;
+    subscription?: {
+      provider?: string;
+      orderId?: string;
+      status?: string;
+      paidAt?: string;
+      amount?: number;
+    };
     cmsConfig?: {
       components: {
         id: string;

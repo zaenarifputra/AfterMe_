@@ -2,13 +2,14 @@ import { config } from 'dotenv';
 config({ path: '.env.local' });
 config(); // fallback ke .env jika ada
 import express, { type Request, type Response } from 'express';
-import { createServer as createViteServer } from 'vite';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { v4 as uuidv4 } from 'uuid';
 import { createClient } from '@supabase/supabase-js';
 import { GoogleGenAI } from '@google/genai';
 import type { User as SupabaseUser } from '@supabase/supabase-js';
+import { createHash } from 'crypto';
+import WebSocket from 'ws';
 
 const ai = process.env.GEMINI_API_KEY
   ? new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY })
@@ -29,14 +30,33 @@ if (!process.env.SUPABASE_SERVICE_ROLE_KEY) {
   console.warn('WARNING: SUPABASE_SERVICE_ROLE_KEY is not set. Server data access falls back to anon key; keep RLS disabled only for local MVP demos.');
 }
 
-const supabase = createClient(supabaseUrl, supabaseServerKey);
-const supabaseAuth = createClient(supabaseUrl, supabaseAnonKey);
+const supabaseClientOptions = {
+  realtime: {
+    transport: WebSocket,
+  },
+};
+
+const supabase = createClient(supabaseUrl, supabaseServerKey, supabaseClientOptions);
+const supabaseAuth = createClient(supabaseUrl, supabaseAnonKey, supabaseClientOptions);
 
 type AuthedRequest = Request & {
   authUser?: SupabaseUser;
 };
 
 type BusinessPlanId = 'starter' | 'growth' | 'pro';
+
+const ownerPlanPrices: Record<Exclude<BusinessPlanId, 'starter'>, number> = {
+  growth: 99000,
+  pro: 249000,
+};
+
+const midtransServerKey = process.env.MIDTRANS_SERVER_KEY ?? '';
+const midtransClientKey = process.env.MIDTRANS_CLIENT_KEY ?? '';
+const midtransMerchantId = process.env.MIDTRANS_MERCHANT_ID ?? '';
+const midtransIsProduction = process.env.MIDTRANS_IS_PRODUCTION === 'true';
+const midtransSnapBaseUrl = midtransIsProduction
+  ? 'https://app.midtrans.com/snap/v1'
+  : 'https://app.sandbox.midtrans.com/snap/v1';
 
 const planEntitlements: Record<BusinessPlanId, {
   maxServices: number;
@@ -74,6 +94,50 @@ const planEntitlements: Record<BusinessPlanId, {
 
 function normalizePlanId(value: unknown): BusinessPlanId {
   return value === 'growth' || value === 'pro' ? value : 'starter';
+}
+
+function getOwnerPlanAmount(planId: BusinessPlanId) {
+  return planId === 'starter' ? 0 : ownerPlanPrices[planId];
+}
+
+function getOwnerPlanName(planId: BusinessPlanId) {
+  if (planId === 'growth') return 'AfterMe Growth';
+  if (planId === 'pro') return 'AfterMe Pro';
+  return 'AfterMe Starter';
+}
+
+function createMidtransSignature(orderId: string, statusCode: string, grossAmount: string) {
+  return createHash('sha512')
+    .update(`${orderId}${statusCode}${grossAmount}${midtransServerKey}`)
+    .digest('hex');
+}
+
+function isMidtransPaidStatus(notification: any) {
+  const status = notification?.transaction_status;
+  const fraudStatus = notification?.fraud_status;
+  return status === 'settlement' || (status === 'capture' && (!fraudStatus || fraudStatus === 'accept'));
+}
+
+async function createMidtransSnapTransaction(payload: Record<string, any>) {
+  if (!midtransServerKey || !midtransClientKey) {
+    throw new Error('MIDTRANS_SERVER_KEY dan MIDTRANS_CLIENT_KEY belum dikonfigurasi di environment server.');
+  }
+
+  const auth = Buffer.from(`${midtransServerKey}:`).toString('base64');
+  const response = await fetch(`${midtransSnapBaseUrl}/transactions`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Basic ${auth}`,
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+    },
+    body: JSON.stringify(payload),
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error(data?.error_messages?.join(', ') || data?.message || 'Tidak bisa membuat transaksi Midtrans.');
+  }
+  return data as { token: string; redirect_url: string };
 }
 
 function slugifyBusiness(value: unknown) {
@@ -124,6 +188,9 @@ function getSupabaseForRequest(req: Request) {
   if (!token) return supabase;
 
   return createClient(supabaseUrl, supabaseAnonKey, {
+    realtime: {
+      transport: WebSocket,
+    },
     auth: {
       autoRefreshToken: false,
       persistSession: false,
@@ -471,6 +538,26 @@ async function startServer() {
     res.status(410).json({ error: 'Legacy password endpoint removed. Use Supabase Auth.' });
   });
 
+  // ── GET /api/health ──────────────────────────────────────────
+  app.get('/api/health', async (_req, res) => {
+    let supabaseStatus = 'disconnected';
+    try {
+      const { error } = await supabase.from('businesses').select('id').limit(1);
+      if (!error) {
+        supabaseStatus = 'connected';
+      }
+    } catch (e) {
+      // ignore
+    }
+
+    res.json({
+      status: 'ok',
+      timestamp: new Date().toISOString(),
+      supabase: supabaseStatus,
+      version: '1.0.0'
+    });
+  });
+
   // ── GET /api/businesses ──────────────────────────────────
   app.post('/api/auth/google-oauth-url', async (req, res) => {
     const { authUrl } = req.body;
@@ -795,7 +882,10 @@ async function startServer() {
       }
     }
 
-    const initialNotificationSettings = parseNotificationSettings(notificationSettings);
+    const initialNotificationSettings = {
+      ...parseNotificationSettings(notificationSettings),
+      planId: 'starter' as BusinessPlanId,
+    };
     const slug = await createUniqueBusinessSlug(name || id);
 
     const { data, error } = await db.from('businesses').insert({
@@ -868,6 +958,177 @@ async function startServer() {
     if (error) return res.status(500).json({ error: error.message });
     broadcastUpdate();
     res.json(merged);
+  });
+
+  // ── POST /api/subscriptions/checkout ──────────────────────
+  app.post('/api/subscriptions/checkout', async (req, res) => {
+    const { businessId, planId: rawPlanId } = req.body as { businessId?: string; planId?: BusinessPlanId };
+    if (!businessId) return res.status(400).json({ error: 'businessId is required.' });
+
+    const planId = normalizePlanId(rawPlanId);
+    if (planId === 'starter') {
+      return res.status(400).json({ error: 'Paket Starter gratis tidak membutuhkan pembayaran.' });
+    }
+
+    const ownerContext = await requireBusinessOwner(req as AuthedRequest, res, businessId);
+    if (!ownerContext) return;
+
+    const amount = getOwnerPlanAmount(planId);
+    const db = getSupabaseForRequest(req);
+    const { data: business, error: businessError } = await db
+      .from('businesses')
+      .select('id, name, owner_id, notification_settings')
+      .eq('id', businessId)
+      .maybeSingle();
+
+    if (businessError) return res.status(500).json({ error: businessError.message });
+    if (!business) return res.status(404).json({ error: 'Business not found.' });
+
+    const orderId = `AFM-${Date.now()}-${uuidv4().slice(0, 8)}`;
+    const appUrl = process.env.APP_URL || `${req.protocol}://${req.get('host')}`;
+    const customerName = ownerContext.authUser.user_metadata?.full_name
+      || ownerContext.authUser.user_metadata?.name
+      || ownerContext.authUser.email?.split('@')[0]
+      || 'AfterMe Owner';
+
+    try {
+      const snap = await createMidtransSnapTransaction({
+        transaction_details: {
+          order_id: orderId,
+          gross_amount: amount,
+        },
+        item_details: [
+          {
+            id: `afterme-${planId}`,
+            price: amount,
+            quantity: 1,
+            name: `${getOwnerPlanName(planId)} Subscription`,
+            merchant_name: 'AfterMe',
+          },
+        ],
+        customer_details: {
+          first_name: customerName,
+          email: ownerContext.authUser.email,
+        },
+        custom_field1: businessId,
+        custom_field2: planId,
+        callbacks: {
+          finish: `${appUrl}/owner/billing?order_id=${orderId}`,
+        },
+      });
+
+      const { error: txError } = await supabase
+        .from('payment_transactions')
+        .insert({
+          id: orderId,
+          business_id: businessId,
+          owner_id: ownerContext.authUser.id,
+          plan_id: planId,
+          amount,
+          currency: 'IDR',
+          status: 'pending',
+          payment_provider: 'midtrans',
+          snap_token: snap.token,
+          snap_redirect_url: snap.redirect_url,
+          raw_response: snap,
+        });
+
+      if (txError) return res.status(500).json({ error: txError.message });
+
+      res.json({
+        orderId,
+        planId,
+        amount,
+        token: snap.token,
+        redirectUrl: snap.redirect_url,
+        clientKey: midtransClientKey,
+        isProduction: midtransIsProduction,
+        merchantId: midtransMerchantId,
+      });
+    } catch (error: any) {
+      res.status(500).json({ error: error?.message || 'Tidak bisa membuat checkout Midtrans.' });
+    }
+  });
+
+  // ── POST /api/subscriptions/webhook ───────────────────────
+  app.post('/api/subscriptions/webhook', async (req, res) => {
+    if (!midtransServerKey) {
+      return res.status(500).json({ error: 'MIDTRANS_SERVER_KEY belum dikonfigurasi.' });
+    }
+
+    const notification = req.body ?? {};
+    const orderId = String(notification.order_id ?? '');
+    const statusCode = String(notification.status_code ?? '');
+    const grossAmount = String(notification.gross_amount ?? '');
+    const signatureKey = String(notification.signature_key ?? '');
+
+    if (!orderId || !statusCode || !grossAmount || !signatureKey) {
+      return res.status(400).json({ error: 'Payload webhook Midtrans tidak lengkap.' });
+    }
+
+    const expectedSignature = createMidtransSignature(orderId, statusCode, grossAmount);
+    if (signatureKey !== expectedSignature) {
+      return res.status(403).json({ error: 'Signature Midtrans tidak valid.' });
+    }
+
+    const { data: transaction, error: txLookupError } = await supabase
+      .from('payment_transactions')
+      .select('*')
+      .eq('id', orderId)
+      .maybeSingle();
+
+    if (txLookupError) return res.status(500).json({ error: txLookupError.message });
+    if (!transaction) return res.status(404).json({ error: 'Transaksi tidak ditemukan.' });
+
+    const nextStatus = notification.transaction_status ?? 'unknown';
+    const paid = isMidtransPaidStatus(notification);
+
+    const { error: txUpdateError } = await supabase
+      .from('payment_transactions')
+      .update({
+        status: nextStatus,
+        payment_type: notification.payment_type ?? null,
+        transaction_time: notification.transaction_time ?? null,
+        fraud_status: notification.fraud_status ?? null,
+        raw_notification: notification,
+        settled_at: paid ? new Date().toISOString() : transaction.settled_at,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', orderId);
+
+    if (txUpdateError) return res.status(500).json({ error: txUpdateError.message });
+
+    if (paid) {
+      const { data: business, error: businessError } = await supabase
+        .from('businesses')
+        .select('notification_settings')
+        .eq('id', transaction.business_id)
+        .maybeSingle();
+
+      if (businessError) return res.status(500).json({ error: businessError.message });
+      const currentSettings = parseNotificationSettings(business?.notification_settings);
+      const nextSettings = {
+        ...currentSettings,
+        planId: normalizePlanId(transaction.plan_id),
+        subscription: {
+          provider: 'midtrans',
+          orderId,
+          status: nextStatus,
+          paidAt: new Date().toISOString(),
+          amount: transaction.amount,
+        },
+      };
+
+      const { error: businessUpdateError } = await supabase
+        .from('businesses')
+        .update({ notification_settings: nextSettings })
+        .eq('id', transaction.business_id);
+
+      if (businessUpdateError) return res.status(500).json({ error: businessUpdateError.message });
+      broadcastUpdate();
+    }
+
+    res.json({ success: true });
   });
 
   // ── GET /api/businesses/:id/slots ───────────────────────
@@ -1767,6 +2028,7 @@ PENTING:
       res.sendFile(path.resolve('dist/index.html'));
     });
   } else {
+    const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
       server: { middlewareMode: true },
       appType: 'spa',
