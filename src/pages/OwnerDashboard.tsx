@@ -80,6 +80,20 @@ export function OwnerDashboard({ onExit }: { onExit?: () => void }) {
   const { tr, locale } = useI18n();
   const biz = businesses.find(b => b.ownerId === user?.id);
 
+  const [onboardingPaymentActive, setOnboardingPaymentActive] = useState(() => {
+    return sessionStorage.getItem('afterme_onboarding_payment_active') === 'true';
+  });
+
+  useEffect(() => {
+    const handleActiveChange = (e: any) => {
+      setOnboardingPaymentActive(e.detail?.active);
+    };
+    window.addEventListener('afterme:onboarding-payment-active', handleActiveChange as EventListener);
+    return () => {
+      window.removeEventListener('afterme:onboarding-payment-active', handleActiveChange as EventListener);
+    };
+  }, []);
+
   const [activeTab, setActiveTab] = useState<OwnerTab>('dashboard');
   const [mobileViewMode, setMobileViewMode] = useState<'menu' | 'content'>('menu');
   const [appStatusTab, setAppStatusTab] = useState<'upcoming' | 'completed' | 'cancelled'>('upcoming');
@@ -97,6 +111,8 @@ export function OwnerDashboard({ onExit }: { onExit?: () => void }) {
   const [shopAddress, setShopAddress] = useState('');
   const [shopNotes, setShopNotes] = useState('');
   const [shopHours, setShopHours] = useState('');
+  const [shopImageUrl, setShopImageUrl] = useState('');
+  const [shopImages, setShopImages] = useState<string[]>([]);
   const [accentColor, setAccentColor] = useState('#A8C7FA');
   const [isSavingProfile, setIsSavingProfile] = useState(false);
   const [profileSuccess, setProfileSuccess] = useState(false);
@@ -215,6 +231,8 @@ export function OwnerDashboard({ onExit }: { onExit?: () => void }) {
     setShopAddress(biz.address ?? '');
     setShopNotes(biz.visitNotes ?? '');
     setShopHours(biz.openingHours ?? '09:00 - 19:00');
+    setShopImageUrl(biz.imageUrl ?? '');
+    setShopImages(Array.isArray(biz.images) ? biz.images : []);
     setAiEnabled(biz.notificationSettings?.aiEnabled ?? false);
     setAiModel(biz.notificationSettings?.aiModel ?? 'gemini-1.5-flash');
     setAiTemperature(biz.notificationSettings?.aiTemperature ?? 0.7);
@@ -239,7 +257,6 @@ export function OwnerDashboard({ onExit }: { onExit?: () => void }) {
     if (pendingPlan === 'growth' || pendingPlan === 'pro') {
       setActiveTab('billing');
       setMobileViewMode('content');
-      localStorage.removeItem('afterme_pending_plan_checkout');
     }
   }, [biz?.id]);
 
@@ -311,6 +328,10 @@ export function OwnerDashboard({ onExit }: { onExit?: () => void }) {
 
   const handleSaveProfile = async () => {
     if (!biz) return;
+    if (!shopName?.trim() || !shopDesc?.trim() || !shopAddress?.trim() || !shopHours?.trim() || !shopSlug?.trim()) {
+      setProfileError(locale === 'id' ? 'Semua kolom form (Nama, Link, Deskripsi, Alamat, Jam Buka) wajib diisi.' : 'All fields (Name, Link, Description, Address, Opening Hours) are required.');
+      return;
+    }
     setIsSavingProfile(true);
     setProfileSuccess(false);
     setProfileError('');
@@ -322,6 +343,8 @@ export function OwnerDashboard({ onExit }: { onExit?: () => void }) {
         address: shopAddress,
         visitNotes: shopNotes,
         openingHours: shopHours,
+        imageUrl: shopImageUrl,
+        images: shopImages,
       });
       setProfileSuccess(true);
       window.setTimeout(() => setProfileSuccess(false), 2500);
@@ -498,8 +521,12 @@ export function OwnerDashboard({ onExit }: { onExit?: () => void }) {
     return <div className="py-20 text-center text-sm font-bold text-slate-500 dark:text-[#C4C7C5]">Loading owner dashboard...</div>;
   }
 
-  if (!biz) {
-    return <OwnerOnboarding />;
+  const isPendingPayment = biz && 
+    (biz.notificationSettings?.selectedPlan === 'growth' || biz.notificationSettings?.selectedPlan === 'pro') &&
+    biz.notificationSettings?.planId === 'starter';
+
+  if (!biz || isPendingPayment || onboardingPaymentActive) {
+    return <OwnerOnboarding biz={biz} />;
   }
 
   return (
@@ -701,6 +728,10 @@ export function OwnerDashboard({ onExit }: { onExit?: () => void }) {
                 setShopAddress={setShopAddress}
                 shopNotes={shopNotes}
                 setShopNotes={setShopNotes}
+                shopImageUrl={shopImageUrl}
+                setShopImageUrl={setShopImageUrl}
+                shopImages={shopImages}
+                setShopImages={setShopImages}
                 accentColor={accentColor}
                 setAccentColor={setAccentColor}
                 canUseCms={canUseCms}

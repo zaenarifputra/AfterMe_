@@ -27,6 +27,20 @@ function getTenantSlugFromLocation() {
   if (pathMatch?.[1]) return pathMatch[1].toLowerCase();
 
   const reservedSubdomains = new Set(['www', 'app', 'api', 'admin']);
+  const knownRootDomains = [
+    (import.meta.env.VITE_APP_DOMAIN as string | undefined)?.toLowerCase(),
+    'app.afterme.my.id',
+    'afterme.my.id',
+  ].filter(Boolean) as string[];
+
+  for (const rootDomain of knownRootDomains) {
+    if (host === rootDomain) return '';
+    if (host.endsWith(`.${rootDomain}`)) {
+      const subdomain = host.slice(0, -(rootDomain.length + 1)).split('.')[0];
+      return reservedSubdomains.has(subdomain) ? '' : subdomain;
+    }
+  }
+
   if (host.endsWith('.localhost')) {
     const subdomain = host.replace('.localhost', '');
     return reservedSubdomains.has(subdomain) ? '' : subdomain;

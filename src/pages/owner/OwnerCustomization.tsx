@@ -31,6 +31,10 @@ interface OwnerCustomizationProps {
   setShopAddress: (v: string) => void;
   shopNotes: string;
   setShopNotes: (v: string) => void;
+  shopImageUrl: string;
+  setShopImageUrl: (v: string) => void;
+  shopImages: string[];
+  setShopImages: React.Dispatch<React.SetStateAction<string[]>>;
   accentColor: string;
   setAccentColor: (v: string) => void;
   canUseCms: boolean;
@@ -60,6 +64,10 @@ export function OwnerCustomization({
   setShopAddress,
   shopNotes,
   setShopNotes,
+  shopImageUrl,
+  setShopImageUrl,
+  shopImages,
+  setShopImages,
   accentColor,
   setAccentColor,
   canUseCms,
@@ -75,15 +83,14 @@ export function OwnerCustomization({
 }: OwnerCustomizationProps) {
   const [activeSubTab, setActiveSubTab] = useState<'profile' | 'branding'>('profile');
   const slugChangeCount = biz.slugChangeCount ?? 0;
-  const isStarterPlan = (biz.notificationSettings?.planId ?? 'starter') === 'starter';
-  const slugChangesRemaining = Math.max(0, 2 - slugChangeCount);
-  const slugLocked = isStarterPlan && slugChangesRemaining === 0 && shopSlug !== (biz.slug ?? '');
-  const publicHost = typeof window !== 'undefined' ? window.location.host : 'afterme.id';
-  const publicProtocol = publicHost.includes('localhost') ? 'http' : 'https';
-  const rootHost = publicHost
-    .replace(/^www\./, '')
-    .replace(/^[^.]+\.localhost(?::\d+)?$/, 'localhost:3000')
-    .replace(/^[^.]+\./, '');
+  const activePlanId = biz.notificationSettings?.planId ?? 'starter';
+  const slugChangeLimit = activePlanId === 'starter' ? 0 : 2;
+  const canUploadCustomGallery = activePlanId !== 'starter';
+  const slugChangesRemaining = Math.max(0, slugChangeLimit - slugChangeCount);
+  const slugLocked = slugChangesRemaining === 0 && shopSlug !== (biz.slug ?? '');
+  const configuredDomain = (import.meta.env.VITE_APP_DOMAIN as string | undefined)?.trim() || 'afterme.my.id';
+  const rootHost = configuredDomain;
+  const publicProtocol = 'https';
   const publicUrl = shopSlug ? `${publicProtocol}://${shopSlug}.${rootHost}` : (locale === 'id' ? 'Atur slug dahulu' : 'Set a slug first');
   const normalizeSlugInput = (value: string) => value
     .toLowerCase()
@@ -91,6 +98,18 @@ export function OwnerCustomization({
     .replace(/-+/g, '-')
     .replace(/^-+/, '')
     .slice(0, 48);
+  const uploadImageAsDataUrl = (file: File, onDone: (value: string) => void) => {
+    if (!file.type.startsWith('image/')) return;
+    if (file.size > 1_000_000) {
+      alert(locale === 'id' ? 'Ukuran gambar maksimal 1 MB.' : 'Maximum image size is 1 MB.');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') onDone(reader.result);
+    };
+    reader.readAsDataURL(file);
+  };
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 animate-in fade-in-50 duration-300">
@@ -172,13 +191,11 @@ export function OwnerCustomization({
                   </div>
                   <span className={cn(
                     "w-fit rounded-full px-3 py-1 text-[10px] font-black",
-                    isStarterPlan
+                    activePlanId === 'starter'
                       ? "bg-white text-blue-600 dark:bg-[#131314] dark:text-[#A8C7FA]"
                       : "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
                   )}>
-                    {isStarterPlan
-                      ? `${slugChangeCount}/2 ${locale === 'id' ? 'edit gratis' : 'free edits'}`
-                      : (locale === 'id' ? 'Edit tanpa batas' : 'Unlimited edits')}
+                    {`${slugChangeCount}/${slugChangeLimit} ${locale === 'id' ? 'edit link' : 'link edits'}`}
                   </span>
                 </div>
 
@@ -205,7 +222,7 @@ export function OwnerCustomization({
                   </div>
                 </div>
 
-                {isStarterPlan && (
+                {(
                   <div className={cn(
                     "flex items-start gap-2 rounded-2xl p-3 text-[11px] font-semibold leading-relaxed",
                     slugChangesRemaining > 0
@@ -216,11 +233,11 @@ export function OwnerCustomization({
                     <span>
                       {slugChangesRemaining > 0
                         ? (locale === 'id'
-                          ? `Paket gratis masih punya ${slugChangesRemaining} kesempatan edit link toko. Paket berbayar bebas edit.`
-                          : `Free plan has ${slugChangesRemaining} store-link edits left. Paid plans can edit freely.`)
+                          ? `Paket ${activePlanId} masih punya ${slugChangesRemaining} kesempatan edit link toko.`
+                          : `${activePlanId} plan has ${slugChangesRemaining} store-link edits left.`)
                         : (locale === 'id'
-                          ? 'Batas edit link toko gratis sudah habis. Upgrade untuk mengubah link lagi.'
-                          : 'Free store-link edit limit has been used. Upgrade to change it again.')}
+                          ? `Batas edit link toko paket ${activePlanId} sudah habis.`
+                          : `${activePlanId} store-link edit limit has been used.`)}
                     </span>
                   </div>
                 )}
@@ -228,8 +245,8 @@ export function OwnerCustomization({
                 {slugLocked && (
                   <div className="rounded-2xl bg-red-500/10 border border-red-500/20 p-3 text-[11px] font-bold text-red-500">
                     {locale === 'id'
-                      ? 'Link baru tidak bisa disimpan karena batas gratis sudah habis.'
-                      : 'The new link cannot be saved because the free limit is used.'}
+                      ? 'Link baru tidak bisa disimpan karena batas edit paket sudah habis.'
+                      : 'The new link cannot be saved because the plan edit limit is used.'}
                   </div>
                 )}
               </div>
@@ -275,6 +292,120 @@ export function OwnerCustomization({
                   placeholder="e.g. Mohon datang 10 menit sebelum antrean dimulai..."
                   className="w-full p-4 bg-slate-50 dark:bg-[#131314]/80 border border-slate-200 dark:border-[#303134] rounded-2xl outline-none text-[14px] font-semibold text-slate-950 dark:text-white focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all resize-none"
                 />
+              </div>
+
+              <div className="rounded-[22px] border border-slate-200 bg-slate-50/70 p-4 dark:border-[#303134] dark:bg-[#131314]/50 space-y-4">
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+                  <div>
+                    <p className="text-[10px] font-black uppercase tracking-widest text-slate-500 dark:text-[#C4C7C5]">
+                      {locale === 'id' ? 'Media & Gallery Publik' : 'Public Media & Gallery'}
+                    </p>
+                    <p className="mt-1 text-[12px] font-semibold text-slate-500 dark:text-[#C4C7C5]">
+                      {locale === 'id'
+                        ? 'Gambar utama dan gallery ini tampil di halaman toko pelanggan.'
+                        : 'This hero image and gallery appear on the customer storefront.'}
+                    </p>
+                  </div>
+                  <span className={cn(
+                    'w-fit rounded-full px-3 py-1 text-[10px] font-black',
+                    canUploadCustomGallery
+                      ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-300'
+                      : 'bg-amber-500/10 text-amber-700 dark:text-amber-300'
+                  )}>
+                    {canUploadCustomGallery
+                      ? (locale === 'id' ? 'Upload bebas' : 'Custom upload')
+                      : (locale === 'id' ? 'Paket gratis terbatas' : 'Free plan limited')}
+                  </span>
+                </div>
+
+                <div className="space-y-2">
+                  <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 dark:text-[#C4C7C5]">
+                    {locale === 'id' ? 'Gambar Utama' : 'Hero Image'}
+                  </label>
+                  <div className="grid gap-3 md:grid-cols-[160px_1fr] md:items-center">
+                    <div className="h-24 overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-[#303134] dark:bg-[#1E1F20]">
+                      <img
+                        src={shopImageUrl || biz.imageUrl || 'https://images.unsplash.com/photo-1542838132-92c53300491e?w=800&q=80'}
+                        alt={shopName}
+                        className="h-full w-full object-cover"
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <input
+                        type="url"
+                        value={shopImageUrl}
+                        onChange={e => setShopImageUrl(e.target.value)}
+                        placeholder="https://..."
+                        className="w-full h-11 px-4 bg-white dark:bg-[#131314]/80 border border-slate-200 dark:border-[#303134] rounded-2xl outline-none text-[13px] font-semibold text-slate-950 dark:text-white focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all"
+                      />
+                      {canUploadCustomGallery && (
+                        <label className="inline-flex h-9 cursor-pointer items-center rounded-xl bg-slate-900 px-4 text-[11px] font-black text-white transition-all hover:bg-black active:scale-[0.98] dark:bg-[#A8C7FA] dark:text-slate-950">
+                          {locale === 'id' ? 'Upload Gambar Utama' : 'Upload Hero Image'}
+                          <input
+                            type="file"
+                            accept="image/*"
+                            className="hidden"
+                            onChange={event => {
+                              const file = event.target.files?.[0];
+                              if (file) uploadImageAsDataUrl(file, setShopImageUrl);
+                              event.currentTarget.value = '';
+                            }}
+                          />
+                        </label>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between gap-3">
+                    <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 dark:text-[#C4C7C5]">
+                      Gallery
+                    </label>
+                    {canUploadCustomGallery && (
+                      <label className="inline-flex h-8 cursor-pointer items-center rounded-xl bg-blue-50 px-3 text-[10px] font-black text-blue-600 transition-all hover:bg-blue-100 active:scale-[0.98] dark:bg-blue-500/10 dark:text-[#A8C7FA]">
+                        {locale === 'id' ? 'Tambah Foto' : 'Add Photo'}
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={event => {
+                            const file = event.target.files?.[0];
+                            if (file) uploadImageAsDataUrl(file, value => setShopImages(prev => [...prev, value].slice(0, 8)));
+                            event.currentTarget.value = '';
+                          }}
+                        />
+                      </label>
+                    )}
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                    {shopImages.map((image, index) => (
+                      <div key={`${image}-${index}`} className="group relative h-20 overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-[#303134] dark:bg-[#1E1F20]">
+                        <img src={image} alt="" className="h-full w-full object-cover" />
+                        <button
+                          type="button"
+                          onClick={() => setShopImages(prev => prev.filter((_, itemIndex) => itemIndex !== index))}
+                          className="absolute right-1.5 top-1.5 rounded-full bg-black/70 px-2 py-1 text-[10px] font-black text-white opacity-0 transition-opacity group-hover:opacity-100"
+                        >
+                          {locale === 'id' ? 'Hapus' : 'Remove'}
+                        </button>
+                      </div>
+                    ))}
+                    {shopImages.length < 8 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const nextImage = shopImageUrl || biz.imageUrl;
+                          if (nextImage) setShopImages(prev => [...prev, nextImage].slice(0, 8));
+                        }}
+                        className="h-20 rounded-2xl border border-dashed border-slate-300 text-[11px] font-black text-slate-400 transition-all hover:border-blue-400 hover:text-blue-500 dark:border-[#444746]"
+                      >
+                        {locale === 'id' ? 'Pakai Gambar Utama' : 'Use Hero Image'}
+                      </button>
+                    )}
+                  </div>
+                </div>
               </div>
             </div>
 

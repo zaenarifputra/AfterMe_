@@ -106,12 +106,17 @@ export interface Business {
     aiTemperature?: number;
     aiSystemInstruction?: string;
     planId?: BusinessPlanId;
+    ownerName?: string;
+    ownerWhatsapp?: string;
+    selectedPlan?: BusinessPlanId;
+    billingCycle?: 'monthly' | 'yearly';
     subscription?: {
       provider?: string;
       orderId?: string;
       status?: string;
       paidAt?: string;
       amount?: number;
+      billingCycle?: 'monthly' | 'yearly';
     };
     cmsConfig?: {
       components: {
@@ -144,6 +149,7 @@ export interface User {
   name: string;
   email: string;
   role: 'user' | 'owner';
+  tenantId?: string | null;
 }
 
 export interface UserPreferences {

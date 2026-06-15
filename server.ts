@@ -44,19 +44,33 @@ type AuthedRequest = Request & {
 };
 
 type BusinessPlanId = 'starter' | 'growth' | 'pro';
+type BillingCycle = 'monthly' | 'yearly';
 
 const ownerPlanPrices: Record<Exclude<BusinessPlanId, 'starter'>, number> = {
   growth: 99000,
   pro: 249000,
 };
 
-const midtransServerKey = process.env.MIDTRANS_SERVER_KEY ?? '';
-const midtransClientKey = process.env.MIDTRANS_CLIENT_KEY ?? '';
-const midtransMerchantId = process.env.MIDTRANS_MERCHANT_ID ?? '';
-const midtransIsProduction = process.env.MIDTRANS_IS_PRODUCTION === 'true';
-const midtransSnapBaseUrl = midtransIsProduction
-  ? 'https://app.midtrans.com/snap/v1'
-  : 'https://app.sandbox.midtrans.com/snap/v1';
+function getEnvValue(...names: string[]) {
+  for (const name of names) {
+    const value = process.env[name]?.trim();
+    if (value) return value;
+  }
+  return '';
+}
+
+function getMidtransConfig() {
+  const isProduction = /^true$/i.test(getEnvValue('MIDTRANS_IS_PRODUCTION'));
+  return {
+    serverKey: getEnvValue('MIDTRANS_SERVER_KEY'),
+    clientKey: getEnvValue('MIDTRANS_CLIENT_KEY'),
+    merchantId: getEnvValue('MIDTRANS_MERCHANT_ID'),
+    isProduction,
+    snapBaseUrl: isProduction
+      ? 'https://app.midtrans.com/snap/v1'
+      : 'https://app.sandbox.midtrans.com/snap/v1',
+  };
+}
 
 const planEntitlements: Record<BusinessPlanId, {
   maxServices: number;
@@ -100,15 +114,29 @@ function getOwnerPlanAmount(planId: BusinessPlanId) {
   return planId === 'starter' ? 0 : ownerPlanPrices[planId];
 }
 
+function normalizeBillingCycle(value: unknown): BillingCycle {
+  return value === 'yearly' ? 'yearly' : 'monthly';
+}
+
+function getOwnerPlanAmountForCycle(planId: BusinessPlanId, cycle: BillingCycle) {
+  const monthlyAmount = getOwnerPlanAmount(planId);
+  return cycle === 'yearly' ? monthlyAmount * 10 : monthlyAmount;
+}
+
 function getOwnerPlanName(planId: BusinessPlanId) {
   if (planId === 'growth') return 'AfterMe Growth';
   if (planId === 'pro') return 'AfterMe Pro';
   return 'AfterMe Starter';
 }
 
+function getSlugChangeLimit(planId: BusinessPlanId) {
+  return planId === 'starter' ? 0 : 2;
+}
+
 function createMidtransSignature(orderId: string, statusCode: string, grossAmount: string) {
+  const { serverKey } = getMidtransConfig();
   return createHash('sha512')
-    .update(`${orderId}${statusCode}${grossAmount}${midtransServerKey}`)
+    .update(`${orderId}${statusCode}${grossAmount}${serverKey}`)
     .digest('hex');
 }
 
@@ -119,12 +147,17 @@ function isMidtransPaidStatus(notification: any) {
 }
 
 async function createMidtransSnapTransaction(payload: Record<string, any>) {
-  if (!midtransServerKey || !midtransClientKey) {
-    throw new Error('MIDTRANS_SERVER_KEY dan MIDTRANS_CLIENT_KEY belum dikonfigurasi di environment server.');
+  const { serverKey, clientKey, snapBaseUrl } = getMidtransConfig();
+  const missing = [
+    !serverKey && 'MIDTRANS_SERVER_KEY',
+    !clientKey && 'MIDTRANS_CLIENT_KEY',
+  ].filter(Boolean);
+  if (missing.length) {
+    throw new Error(`${missing.join(' dan ')} belum terbaca oleh server. Cek Environment Variables cPanel, klik Save, lalu Restart app.`);
   }
 
-  const auth = Buffer.from(`${midtransServerKey}:`).toString('base64');
-  const response = await fetch(`${midtransSnapBaseUrl}/transactions`, {
+  const auth = Buffer.from(`${serverKey}:`).toString('base64');
+  const response = await fetch(`${snapBaseUrl}/transactions`, {
     method: 'POST',
     headers: {
       Authorization: `Basic ${auth}`,
@@ -153,6 +186,10 @@ function isValidBusinessSlug(value: string) {
   return /^[a-z0-9](?:[a-z0-9-]{1,46}[a-z0-9])?$/.test(value);
 }
 
+function isReservedBusinessSlug(value: string) {
+  return ['app', 'api', 'www', 'admin', 'dashboard', 'owner', 'auth', 'login', 'signup', 'static', 'assets'].includes(value);
+}
+
 async function createUniqueBusinessSlug(baseValue: unknown, excludeBusinessId?: string) {
   const base = slugifyBusiness(baseValue) || `toko-${Date.now().toString().slice(-6)}`;
   for (let attempt = 0; attempt < 25; attempt += 1) {
@@ -169,6 +206,34 @@ async function createUniqueBusinessSlug(baseValue: unknown, excludeBusinessId?: 
     if (!data?.length) return candidate;
   }
   return `${base.slice(0, 38)}-${Date.now().toString().slice(-8)}`;
+}
+
+async function ensureBusinessSlugAvailable(slug: string, excludeBusinessId?: string) {
+  if (!isValidBusinessSlug(slug) || isReservedBusinessSlug(slug)) {
+    return 'Subdomain hanya boleh huruf kecil, angka, dan tanda hubung. Kata seperti app, api, admin, dan www tidak boleh dipakai.';
+  }
+
+  let businessQuery = supabase
+    .from('businesses')
+    .select('id')
+    .eq('slug', slug)
+    .limit(1);
+  if (excludeBusinessId) businessQuery = businessQuery.neq('id', excludeBusinessId);
+  const { data: existingBusiness, error: businessError } = await businessQuery;
+  if (businessError) throw businessError;
+  if (existingBusiness?.length) return 'Subdomain toko sudah dipakai. Coba nama lain.';
+
+  const { data: existingTenant, error: tenantError } = await supabase
+    .from('tenants')
+    .select('id')
+    .eq('slug', slug)
+    .limit(1);
+  if (tenantError && tenantError.code !== '42P01') throw tenantError;
+  if (existingTenant?.length && existingTenant[0]?.id !== excludeBusinessId) {
+    return 'Subdomain tenant sudah dipakai. Coba nama lain.';
+  }
+
+  return null;
 }
 
 function getPlanFromBusinessRow(business: any): BusinessPlanId {
@@ -519,7 +584,8 @@ async function syncBusinessQueueStats(businessId: string) {
 // ── Server ───────────────────────────────────────────────────
 async function startServer() {
   const app = express();
-  app.use(express.json());
+  app.use(express.json({ limit: '3mb' }));
+  app.use(express.urlencoded({ extended: true, limit: '3mb' }));
 
   // ── POST /api/auth/signup ────────────────────────────────
   // Supabase Auth handles sign up, sign in, password reset, and password updates on the client.
@@ -767,9 +833,19 @@ async function startServer() {
     let { data: bizRows, error: bizErr } = await supabase
       .from('businesses')
       .select('*')
+      .not('owner_id', 'is', null)
+      .not('slug', 'is', null)
+      .neq('slug', '')
       .order('name');
 
     if (bizErr) return res.status(500).json({ error: bizErr.message });
+
+    // Filter out businesses that chosen a paid plan but haven't paid yet
+    bizRows = (bizRows ?? []).filter(biz => {
+      const settings = parseNotificationSettings(biz.notification_settings);
+      const isPendingPayment = (settings.selectedPlan === 'growth' || settings.selectedPlan === 'pro') && settings.planId === 'starter';
+      return !isPendingPayment;
+    });
 
     const { data: activeQueues } = await supabase
       .from('queues')
@@ -810,10 +886,17 @@ async function startServer() {
       .from('businesses')
       .select('*')
       .eq('slug', slug)
+      .not('owner_id', 'is', null)
       .maybeSingle();
 
     if (bizErr) return res.status(500).json({ error: bizErr.message });
     if (!biz) return res.status(404).json({ error: 'Toko tidak ditemukan.' });
+
+    const settings = parseNotificationSettings(biz.notification_settings);
+    const isPendingPayment = (settings.selectedPlan === 'growth' || settings.selectedPlan === 'pro') && settings.planId === 'starter';
+    if (isPendingPayment) {
+      return res.status(402).json({ error: 'Pembayaran diperlukan untuk mengakses toko ini.' });
+    }
 
     const { data: activeQueues } = await supabase
       .from('queues')
@@ -842,11 +925,23 @@ async function startServer() {
     const authUser = await requireAuth(req as AuthedRequest, res);
     if (!authUser) return;
 
-    const { id, name, description, category, openingHours, address, notificationSettings } = req.body;
+    const { id, name, slug: requestedSlug, description, category, openingHours, address, imageUrl, images, notificationSettings } = req.body;
     const ownerId = authUser.id;
-    if (!id || !name) {
-      return res.status(400).json({ error: 'id and name are required.' });
+
+    if (!id || !name?.trim() || !description?.trim() || !category?.trim() || !openingHours?.trim() || !address?.trim()) {
+      return res.status(400).json({ error: 'Semua kolom form wajib diisi.' });
     }
+
+    const settings = parseNotificationSettings(notificationSettings);
+    if (!settings.ownerName?.trim() || !settings.ownerWhatsapp?.trim()) {
+      return res.status(400).json({ error: 'Nama pemilik dan nomor WhatsApp wajib diisi.' });
+    }
+
+    const cleanWhatsapp = settings.ownerWhatsapp.trim().replace(/[^0-9]/g, '');
+    if (!/^[0-9]{9,15}$/.test(cleanWhatsapp)) {
+      return res.status(400).json({ error: 'Nomor WhatsApp tidak valid. Gunakan format angka saja (contoh: 08123456789) sepanjang 9-15 digit.' });
+    }
+    settings.ownerWhatsapp = cleanWhatsapp;
 
     const db = getSupabaseForRequest(req);
     const { data: existingOwner, error: ownerLookupError } = await db
@@ -883,34 +978,89 @@ async function startServer() {
     }
 
     const initialNotificationSettings = {
-      ...parseNotificationSettings(notificationSettings),
+      ...settings,
       planId: 'starter' as BusinessPlanId,
     };
-    const slug = await createUniqueBusinessSlug(name || id);
+    const requestedCleanSlug = requestedSlug !== undefined ? slugifyBusiness(requestedSlug) : '';
+    const slug = requestedCleanSlug || await createUniqueBusinessSlug(name || id);
+    const slugAvailabilityError = await ensureBusinessSlugAvailable(slug, id);
+    if (slugAvailabilityError) {
+      return res.status(409).json({
+        error: slugAvailabilityError,
+        hint: 'Pilih link toko lain, misalnya nama-toko-kota.',
+      });
+    }
+    const cleanImageUrl = typeof imageUrl === 'string' && imageUrl.trim()
+      ? imageUrl.trim()
+      : 'https://images.unsplash.com/photo-1542838132-92c53300491e?w=800&q=80';
+    if (cleanImageUrl.startsWith('data:image/') && cleanImageUrl.length > 1_400_000) {
+      return res.status(413).json({
+        error: 'Ukuran gambar terlalu besar. Gunakan gambar maksimal sekitar 1 MB atau pilih gambar template AfterMe.',
+      });
+    }
 
-    const { data, error } = await db.from('businesses').insert({
-      id,
-      slug,
-      slug_change_count: 0,
-      name,
-      description: description || '',
-      image_url: 'https://images.unsplash.com/photo-1542838132-92c53300491e?w=800&q=80',
-      images: [],
-      video_url: '',
-      category: category || 'Services',
-      opening_hours: openingHours || '09:00 - 18:00',
-      current_number: 0,
-      total_waiting: 0,
-      avg_wait_time_per_person: 10,
-      how_it_works: [],
-      key_differentiators: [],
-      features: [],
-      is_open: true,
-      visit_notes: '',
-      address: address || '',
-      notification_settings: initialNotificationSettings,
-      owner_id: ownerId,
-    }).select().single();
+    const { data: existingBiz } = await db
+      .from('businesses')
+      .select('id, notification_settings')
+      .eq('owner_id', ownerId)
+      .maybeSingle();
+
+    let currentPlanId = 'starter';
+    if (existingBiz) {
+      const curSettings = parseNotificationSettings(existingBiz.notification_settings);
+      currentPlanId = curSettings.planId || 'starter';
+    }
+
+    const selectedPlan = initialNotificationSettings.selectedPlan || 'starter';
+    const isPaidPlan = selectedPlan === 'growth' || selectedPlan === 'pro';
+    const isPendingPayment = isPaidPlan && currentPlanId !== 'growth' && currentPlanId !== 'pro';
+
+    if (isPendingPayment) {
+      initialNotificationSettings.requestedSlug = slug;
+    }
+
+    const slugToSave = isPendingPayment ? null : slug;
+
+    let query;
+    if (existingBiz) {
+      query = db.from('businesses').update({
+        slug: slugToSave,
+        name,
+        description: description || '',
+        image_url: cleanImageUrl,
+        images: Array.isArray(images) ? images.filter((img: unknown) => typeof img === 'string' && img.trim()).slice(0, 6) : [],
+        category: category || 'Services',
+        opening_hours: openingHours || '09:00 - 18:00',
+        address: address || '',
+        notification_settings: initialNotificationSettings,
+      }).eq('id', existingBiz.id).select().single();
+    } else {
+      query = db.from('businesses').insert({
+        id,
+        slug: slugToSave,
+        slug_change_count: 0,
+        name,
+        description: description || '',
+        image_url: cleanImageUrl,
+        images: Array.isArray(images) ? images.filter((img: unknown) => typeof img === 'string' && img.trim()).slice(0, 6) : [],
+        video_url: '',
+        category: category || 'Services',
+        opening_hours: openingHours || '09:00 - 18:00',
+        current_number: 0,
+        total_waiting: 0,
+        avg_wait_time_per_person: 10,
+        how_it_works: [],
+        key_differentiators: [],
+        features: [],
+        is_open: true,
+        visit_notes: '',
+        address: address || '',
+        notification_settings: initialNotificationSettings,
+        owner_id: ownerId,
+      }).select().single();
+    }
+
+    const { data, error } = await query;
 
     if (error) {
       return res.status(500).json({
@@ -918,6 +1068,36 @@ async function startServer() {
         hint: 'Pastikan migration owner_id sudah dijalankan: ALTER TABLE businesses ADD COLUMN owner_id text REFERENCES users(id).',
       });
     }
+
+    if (isPendingPayment) {
+      await supabase.from('tenants').delete().eq('id', id);
+    } else {
+      const rootDomain = (getEnvValue('VITE_APP_DOMAIN', 'APP_DOMAIN') || 'afterme.my.id').replace(/^https?:\/\//, '').replace(/\/$/, '');
+      const { error: tenantError } = await supabase
+        .from('tenants')
+        .upsert({
+          id,
+          name,
+          slug: slugToSave,
+          domain: `${slugToSave}.${rootDomain}`,
+          status: 'active',
+          updated_at: new Date().toISOString(),
+        }, { onConflict: 'id' });
+
+      if (tenantError && tenantError.code !== '42P01') {
+        await supabase.from('businesses').delete().eq('id', id);
+        return res.status(500).json({
+          error: tenantError.message,
+          hint: 'Gagal membuat tenant subdomain di Supabase.',
+        });
+      }
+    }
+
+    await supabase
+      .from('users')
+      .update({ role: 'owner', tenant_id: id })
+      .eq('id', ownerId);
+
     broadcastUpdate();
     res.json(mapBusiness(data));
   });
@@ -929,7 +1109,7 @@ async function startServer() {
 
     const { data: biz } = await supabase
       .from('businesses')
-      .select('notification_settings')
+      .select('notification_settings, name, slug')
       .eq('id', req.params.id)
       .single();
 
@@ -949,20 +1129,68 @@ async function startServer() {
       return res.status(403).json({ error: 'Mini CMS tersedia di paket Pro.' });
     }
 
-    const merged = { ...currentSettings, ...incomingSettings, planId: currentSettings.planId };
-    const { error } = await supabase
-      .from('businesses')
-      .update({ notification_settings: merged })
-      .eq('id', req.params.id);
+    if (incomingSettings.ownerWhatsapp !== undefined) {
+      if (!incomingSettings.ownerWhatsapp?.trim()) {
+        return res.status(400).json({ error: 'Nomor WhatsApp wajib diisi.' });
+      }
+      const cleanWhatsapp = incomingSettings.ownerWhatsapp.trim().replace(/[^0-9]/g, '');
+      if (!/^[0-9]{9,15}$/.test(cleanWhatsapp)) {
+        return res.status(400).json({ error: 'Nomor WhatsApp tidak valid. Gunakan format angka saja (contoh: 08123456789) sepanjang 9-15 digit.' });
+      }
+      incomingSettings.ownerWhatsapp = cleanWhatsapp;
+    }
+    if (incomingSettings.ownerName !== undefined && !incomingSettings.ownerName?.trim()) {
+      return res.status(400).json({ error: 'Nama pemilik wajib diisi.' });
+    }
 
-    if (error) return res.status(500).json({ error: error.message });
+    const merged = { ...currentSettings, ...incomingSettings, planId: currentSettings.planId };
+
+    if (incomingSettings.selectedPlan === 'starter') {
+      merged.planId = 'starter';
+      const requestedSlug = merged.requestedSlug || biz.slug || await createUniqueBusinessSlug(biz.name, req.params.id);
+      const finalSlug = await createUniqueBusinessSlug(requestedSlug, req.params.id);
+
+      const { error: bizUpdateErr } = await supabase
+        .from('businesses')
+        .update({
+          notification_settings: merged,
+          slug: finalSlug
+        })
+        .eq('id', req.params.id);
+
+      if (bizUpdateErr) return res.status(500).json({ error: bizUpdateErr.message });
+
+      const rootDomain = (getEnvValue('VITE_APP_DOMAIN', 'APP_DOMAIN') || 'afterme.my.id').replace(/^https?:\/\//, '').replace(/\/$/, '');
+      const { error: tenantError } = await supabase
+        .from('tenants')
+        .upsert({
+          id: req.params.id,
+          name: biz.name,
+          slug: finalSlug,
+          domain: `${finalSlug}.${rootDomain}`,
+          status: 'active',
+          updated_at: new Date().toISOString(),
+        }, { onConflict: 'id' });
+
+      if (tenantError && tenantError.code !== '42P01') {
+        return res.status(500).json({ error: tenantError.message });
+      }
+    } else {
+      const { error } = await supabase
+        .from('businesses')
+        .update({ notification_settings: merged })
+        .eq('id', req.params.id);
+
+      if (error) return res.status(500).json({ error: error.message });
+    }
+
     broadcastUpdate();
     res.json(merged);
   });
 
   // ── POST /api/subscriptions/checkout ──────────────────────
   app.post('/api/subscriptions/checkout', async (req, res) => {
-    const { businessId, planId: rawPlanId } = req.body as { businessId?: string; planId?: BusinessPlanId };
+    const { businessId, planId: rawPlanId, billingCycle: rawBillingCycle } = req.body as { businessId?: string; planId?: BusinessPlanId; billingCycle?: BillingCycle };
     if (!businessId) return res.status(400).json({ error: 'businessId is required.' });
 
     const planId = normalizePlanId(rawPlanId);
@@ -973,7 +1201,8 @@ async function startServer() {
     const ownerContext = await requireBusinessOwner(req as AuthedRequest, res, businessId);
     if (!ownerContext) return;
 
-    const amount = getOwnerPlanAmount(planId);
+    const billingCycle = normalizeBillingCycle(rawBillingCycle);
+    const amount = getOwnerPlanAmountForCycle(planId, billingCycle);
     const db = getSupabaseForRequest(req);
     const { data: business, error: businessError } = await db
       .from('businesses')
@@ -985,7 +1214,7 @@ async function startServer() {
     if (!business) return res.status(404).json({ error: 'Business not found.' });
 
     const orderId = `AFM-${Date.now()}-${uuidv4().slice(0, 8)}`;
-    const appUrl = process.env.APP_URL || `${req.protocol}://${req.get('host')}`;
+    const appUrl = getEnvValue('APP_URL') || `${req.protocol}://${req.get('host')}`;
     const customerName = ownerContext.authUser.user_metadata?.full_name
       || ownerContext.authUser.user_metadata?.name
       || ownerContext.authUser.email?.split('@')[0]
@@ -1002,7 +1231,7 @@ async function startServer() {
             id: `afterme-${planId}`,
             price: amount,
             quantity: 1,
-            name: `${getOwnerPlanName(planId)} Subscription`,
+            name: `${getOwnerPlanName(planId)} ${billingCycle === 'yearly' ? 'Yearly' : 'Monthly'} Subscription`,
             merchant_name: 'AfterMe',
           },
         ],
@@ -1012,8 +1241,9 @@ async function startServer() {
         },
         custom_field1: businessId,
         custom_field2: planId,
+        custom_field3: billingCycle,
         callbacks: {
-          finish: `${appUrl}/owner/billing?order_id=${orderId}`,
+          finish: `${appUrl}/?payment=midtrans&order_id=${orderId}`,
         },
       });
 
@@ -1030,7 +1260,8 @@ async function startServer() {
           payment_provider: 'midtrans',
           snap_token: snap.token,
           snap_redirect_url: snap.redirect_url,
-          raw_response: snap,
+          raw_response: { ...snap, billingCycle },
+          raw_notification: { billingCycle },
         });
 
       if (txError) return res.status(500).json({ error: txError.message });
@@ -1038,12 +1269,13 @@ async function startServer() {
       res.json({
         orderId,
         planId,
+        billingCycle,
         amount,
         token: snap.token,
         redirectUrl: snap.redirect_url,
-        clientKey: midtransClientKey,
-        isProduction: midtransIsProduction,
-        merchantId: midtransMerchantId,
+        clientKey: getMidtransConfig().clientKey,
+        isProduction: getMidtransConfig().isProduction,
+        merchantId: getMidtransConfig().merchantId,
       });
     } catch (error: any) {
       res.status(500).json({ error: error?.message || 'Tidak bisa membuat checkout Midtrans.' });
@@ -1051,8 +1283,19 @@ async function startServer() {
   });
 
   // ── POST /api/subscriptions/webhook ───────────────────────
-  app.post('/api/subscriptions/webhook', async (req, res) => {
-    if (!midtransServerKey) {
+  app.get('/api/subscriptions/config', (_req, res) => {
+    const config = getMidtransConfig();
+    res.json({
+      midtransConfigured: Boolean(config.serverKey && config.clientKey),
+      hasServerKey: Boolean(config.serverKey),
+      hasClientKey: Boolean(config.clientKey),
+      hasMerchantId: Boolean(config.merchantId),
+      isProduction: config.isProduction,
+    });
+  });
+
+  const midtransWebhookHandler = async (req: Request, res: Response) => {
+    if (!getMidtransConfig().serverKey) {
       return res.status(500).json({ error: 'MIDTRANS_SERVER_KEY belum dikonfigurasi.' });
     }
 
@@ -1101,7 +1344,7 @@ async function startServer() {
     if (paid) {
       const { data: business, error: businessError } = await supabase
         .from('businesses')
-        .select('notification_settings')
+        .select('name, slug, notification_settings')
         .eq('id', transaction.business_id)
         .maybeSingle();
 
@@ -1116,20 +1359,44 @@ async function startServer() {
           status: nextStatus,
           paidAt: new Date().toISOString(),
           amount: transaction.amount,
+          billingCycle: transaction.raw_response?.billingCycle || notification.custom_field3 || 'monthly',
         },
       };
 
+      const requestedSlug = currentSettings.requestedSlug || business?.slug || await createUniqueBusinessSlug(business?.name || transaction.business_id);
+      const generatedSlug = await createUniqueBusinessSlug(requestedSlug, transaction.business_id);
       const { error: businessUpdateError } = await supabase
         .from('businesses')
-        .update({ notification_settings: nextSettings })
+        .update({ notification_settings: nextSettings, slug: generatedSlug })
         .eq('id', transaction.business_id);
 
       if (businessUpdateError) return res.status(500).json({ error: businessUpdateError.message });
+
+      const rootDomain = (getEnvValue('VITE_APP_DOMAIN', 'APP_DOMAIN') || 'afterme.my.id').replace(/^https?:\/\//, '').replace(/\/$/, '');
+      const { error: tenantError } = await supabase
+        .from('tenants')
+        .upsert({
+          id: transaction.business_id,
+          name: business?.name || 'Toko',
+          slug: generatedSlug,
+          domain: `${generatedSlug}.${rootDomain}`,
+          status: 'active',
+          updated_at: new Date().toISOString(),
+        }, { onConflict: 'id' });
+
+      if (tenantError && tenantError.code !== '42P01') {
+        console.error('Webhook failed to upsert tenant:', tenantError.message);
+      }
+
       broadcastUpdate();
     }
 
     res.json({ success: true });
-  });
+  };
+
+  app.post('/api/subscriptions/webhook', midtransWebhookHandler);
+  app.post('/webhooks/midtrans', midtransWebhookHandler);
+  app.post('/api/webhooks/midtrans', midtransWebhookHandler);
 
   // ── GET /api/businesses/:id/slots ───────────────────────
   app.get('/api/businesses/:id/slots', async (req, res) => {
@@ -1159,15 +1426,34 @@ async function startServer() {
 
   // ── POST /api/businesses/:id/services/:sid/reviews ──────
   app.post('/api/businesses/:id/services/:sid/reviews', async (req, res) => {
-    const { userId, userName, rating, comment } = req.body;
-    const { error } = await supabase.from('reviews').insert({
-      id: uuidv4(),
+    const authUser = await requireAuth(req as AuthedRequest, res);
+    if (!authUser) return;
+
+    const { rating, comment } = req.body;
+    const normalizedRating = Number(rating);
+    if (!Number.isInteger(normalizedRating) || normalizedRating < 1 || normalizedRating > 5) {
+      return res.status(400).json({ error: 'Rating harus berupa angka 1 sampai 5.' });
+    }
+
+    const { data: service, error: serviceError } = await supabase
+      .from('services')
+      .select('id, business_id')
+      .eq('id', req.params.sid)
+      .eq('business_id', req.params.id)
+      .maybeSingle();
+
+    if (serviceError) return res.status(500).json({ error: serviceError.message });
+    if (!service) return res.status(404).json({ error: 'Layanan/menu tidak ditemukan di toko ini.' });
+
+    const userName = authUser.user_metadata?.full_name || authUser.user_metadata?.name || authUser.email?.split('@')[0] || 'User';
+    const { error } = await supabase.from('reviews').upsert({
+      id: `${req.params.sid}_${authUser.id}`,
       service_id: req.params.sid,
-      user_id: userId,
+      user_id: authUser.id,
       user_name: userName,
-      rating,
-      comment,
-    });
+      rating: normalizedRating,
+      comment: String(comment ?? '').trim(),
+    }, { onConflict: 'service_id,user_id' });
     if (error) return res.status(500).json({ error: error.message });
     broadcastUpdate();
     res.json({ success: true });
@@ -1801,7 +2087,7 @@ PENTING:
     const ownerContext = await requireBusinessOwner(req as AuthedRequest, res, req.params.id);
     if (!ownerContext) return;
 
-    const { name, description, openingHours, address, visitNotes, howItWorks, keyDifferentiators, features, slug } = req.body;
+    const { name, description, openingHours, address, visitNotes, howItWorks, keyDifferentiators, features, slug, imageUrl, images } = req.body;
     const update: Record<string, any> = {};
     if (name !== undefined) update.name = name;
     if (description !== undefined) update.description = description;
@@ -1811,6 +2097,27 @@ PENTING:
     if (howItWorks !== undefined) update.how_it_works = howItWorks;
     if (keyDifferentiators !== undefined) update.key_differentiators = keyDifferentiators;
     if (features !== undefined) update.features = features;
+    if (imageUrl !== undefined) {
+      const cleanImageUrl = typeof imageUrl === 'string' ? imageUrl.trim() : '';
+      if (cleanImageUrl.startsWith('data:image/') && cleanImageUrl.length > 1_400_000) {
+        return res.status(413).json({
+          error: 'Ukuran gambar utama terlalu besar. Gunakan gambar maksimal sekitar 1 MB.',
+        });
+      }
+      update.image_url = cleanImageUrl;
+    }
+    if (images !== undefined) {
+      const cleanImages = Array.isArray(images)
+        ? images.filter((img: unknown) => typeof img === 'string' && img.trim()).slice(0, 8)
+        : [];
+      const tooLarge = cleanImages.find((img: string) => img.startsWith('data:image/') && img.length > 1_400_000);
+      if (tooLarge) {
+        return res.status(413).json({
+          error: 'Salah satu gambar gallery terlalu besar. Gunakan gambar maksimal sekitar 1 MB.',
+        });
+      }
+      update.images = cleanImages;
+    }
 
     if (slug !== undefined) {
       const nextSlug = slugifyBusiness(slug);
@@ -1823,9 +2130,10 @@ PENTING:
 
       if (nextSlug !== currentSlug) {
         const currentCount = Number(ownerContext.business.slug_change_count ?? 0);
-        if (ownerContext.planId === 'starter' && currentCount >= 2) {
+        const slugChangeLimit = getSlugChangeLimit(ownerContext.planId);
+        if (currentCount >= slugChangeLimit) {
           return res.status(403).json({
-            error: 'Batas edit link toko gratis sudah habis. Upgrade paket untuk edit link toko tanpa batas.',
+            error: `Batas edit link toko paket ${ownerContext.planId} sudah habis (${slugChangeLimit} kali).`,
           });
         }
 
@@ -1847,7 +2155,7 @@ PENTING:
       }
     }
 
-    const { data, error } = await supabase
+        const { data, error } = await supabase
       .from('businesses')
       .update(update)
       .eq('id', req.params.id)
@@ -1855,6 +2163,28 @@ PENTING:
       .single();
 
     if (error) return res.status(500).json({ error: error.message });
+
+    if (update.slug !== undefined || update.name !== undefined) {
+      const finalSlug = data.slug;
+      if (finalSlug) {
+        const rootDomain = (getEnvValue('VITE_APP_DOMAIN', 'APP_DOMAIN') || 'afterme.my.id').replace(/^https?:\/\//, '').replace(/\/$/, '');
+        const { error: tenantError } = await supabase
+          .from('tenants')
+          .upsert({
+            id: req.params.id,
+            name: data.name,
+            slug: finalSlug,
+            domain: `${finalSlug}.${rootDomain}`,
+            status: 'active',
+            updated_at: new Date().toISOString(),
+          }, { onConflict: 'id' });
+
+        if (tenantError && tenantError.code !== '42P01') {
+          console.error('Failed to sync tenant on profile update:', tenantError.message);
+        }
+      }
+    }
+
     broadcastUpdate();
     res.json(data);
   });

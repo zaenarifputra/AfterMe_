@@ -577,14 +577,19 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const addServiceReview = async (businessId: string, serviceId: string, rating: number, comment: string) => {
     if (!user) return;
     try {
-      await fetch(`/api/businesses/${businessId}/services/${serviceId}/reviews`, {
+      const res = await fetch(`/api/businesses/${businessId}/services/${serviceId}/reviews`, {
         method: 'POST',
         headers: await getAuthHeaders(),
         body: JSON.stringify({ rating, comment })
       });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || 'Failed to add review');
+      }
       await refreshData();
     } catch (error) {
       console.error('Failed to add review', error);
+      throw error;
     }
   };
 
@@ -866,8 +871,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (res.ok) {
         await refreshData();
       } else {
-        const err = await res.json().catch(() => ({}));
-        throw new Error([err.error, err.hint].filter(Boolean).join(' ') || 'Failed to add business');
+        const contentType = res.headers.get('content-type') ?? '';
+        const err = contentType.includes('application/json')
+          ? await res.json().catch(() => ({}))
+          : { error: await res.text().catch(() => '') };
+        const message = [err.error, err.hint].filter(Boolean).join(' ');
+        throw new Error(message || `Gagal membuat bisnis. Server mengembalikan status ${res.status}.`);
       }
     } catch (error) {
       console.error('Add business failed:', error);

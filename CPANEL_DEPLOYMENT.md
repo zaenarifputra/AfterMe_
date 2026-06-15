@@ -52,6 +52,7 @@ SUPABASE_ANON_KEY=...
 SUPABASE_SERVICE_ROLE_KEY=...
 VITE_SUPABASE_URL=...
 VITE_SUPABASE_ANON_KEY=...
+VITE_APP_DOMAIN=afterme.my.id
 APP_URL=https://afterme.my.id
 MIDTRANS_MERCHANT_ID=...
 MIDTRANS_SERVER_KEY=...
@@ -66,7 +67,14 @@ Gunakan `MIDTRANS_IS_PRODUCTION=false` untuk sandbox dan `true` saat key product
 Di dashboard Midtrans, set webhook/notification URL ke:
 
 ```txt
+https://app.afterme.my.id/webhooks/midtrans
+```
+
+Alias yang juga diterima backend:
+
+```txt
 https://afterme.my.id/api/subscriptions/webhook
+https://afterme.my.id/api/webhooks/midtrans
 ```
 
 Checkout owner dibuat dari dashboard **Paket & Billing**. Frontend hanya menerima `clientKey` dan token Snap, sedangkan `serverKey` tetap berada di environment backend.
