@@ -22,9 +22,24 @@ if (!ai) {
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 // ── Supabase client ──────────────────────────────────────────
-const supabaseUrl = process.env.SUPABASE_URL!;
-const supabaseAnonKey = process.env.SUPABASE_ANON_KEY!;
-const supabaseServerKey = process.env.SUPABASE_SERVICE_ROLE_KEY || supabaseAnonKey;
+const supabaseUrl = process.env.SUPABASE_URL;
+const supabaseAnonKey = process.env.SUPABASE_ANON_KEY;
+
+if (!supabaseUrl || !supabaseAnonKey) {
+  console.error('\n❌ Missing required environment variables!');
+  console.error('   SUPABASE_URL and SUPABASE_ANON_KEY must be set.\n');
+  console.error('   Create a .env file (copy from .env.example):');
+  console.error('   cp .env.example .env');
+  console.error('   Then fill in your Supabase project URL and anon key.\n');
+  console.error('   Get them from: https://supabase.com/dashboard → Settings → API\n');
+  process.exit(1);
+}
+
+// After the guard, TS knows these are defined — re-declare as string
+const SUPABASE_URL: string = supabaseUrl!;
+const SUPABASE_ANON_KEY: string = supabaseAnonKey!;
+
+const supabaseServerKey = process.env.SUPABASE_SERVICE_ROLE_KEY || SUPABASE_ANON_KEY;
 
 if (!process.env.SUPABASE_SERVICE_ROLE_KEY) {
   console.warn('WARNING: SUPABASE_SERVICE_ROLE_KEY is not set. Server data access falls back to anon key; keep RLS disabled only for local MVP demos.');
@@ -36,8 +51,8 @@ const supabaseClientOptions = {
   },
 };
 
-const supabase = createClient(supabaseUrl, supabaseServerKey, supabaseClientOptions);
-const supabaseAuth = createClient(supabaseUrl, supabaseAnonKey, supabaseClientOptions);
+const supabase = createClient(SUPABASE_URL, supabaseServerKey, supabaseClientOptions);
+const supabaseAuth = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, supabaseClientOptions);
 
 type AuthedRequest = Request & {
   authUser?: SupabaseUser;
@@ -252,7 +267,7 @@ function getSupabaseForRequest(req: Request) {
   const token = getBearerToken(req);
   if (!token) return supabase;
 
-  return createClient(supabaseUrl, supabaseAnonKey, {
+  return createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
     realtime: {
       transport: WebSocket,
     },
@@ -2345,6 +2360,18 @@ PENTING:
       }
     }
   }, 60_000);
+
+  // ── API 404 handler ──────────────────────────────────────
+  app.use('/api/*', (_req, res) => {
+    res.status(404).json({ error: 'API endpoint not found.' });
+  });
+
+  // ── Global error handler ─────────────────────────────────
+  app.use((err: Error, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
+    console.error('Unhandled server error:', err);
+    if (res.headersSent) return;
+    res.status(500).json({ error: 'Internal server error. Please try again later.' });
+  });
 
   // ── Vite dev middleware / Static serving ─────────────────
   const port = parseInt(process.env.PORT ?? '3000', 10);

@@ -1,8 +1,10 @@
-import { useState } from 'react';
-import { ChevronLeft, Star, MapPin, Heart, MessageCircle } from 'lucide-react';
-import type { Business } from '../types';
+import { useState, useMemo } from 'react';
+import { ChevronLeft, Star, MapPin, Heart, MessageCircle, Send } from 'lucide-react';
+import type { Business, Review } from '../types';
 import { useApp } from '../context/AppContext';
 import { useI18n } from '../lib/useI18n';
+import { getBusinessReviewStats } from '../lib/utils';
+import { getAuthHeaders } from '../lib/authHeaders';
 
 interface BusinessDetailProps {
   business: Business;
@@ -13,9 +15,48 @@ interface BusinessDetailProps {
 }
 
 export function BusinessDetail({ business, onBack, onJoined, onChat, showBack = true }: BusinessDetailProps) {
-  const { joinQueue, favorites, toggleFavorite, ensureChatWelcome } = useApp();
+  const { joinQueue, favorites, toggleFavorite, ensureChatWelcome, refreshData } = useApp();
   const { tr, locale } = useI18n();
   const [selectedServices, setSelectedServices] = useState<string[]>([]);
+  const [reviewRating, setReviewRating] = useState(0);
+  const [reviewComment, setReviewComment] = useState('');
+  const [reviewServiceId, setReviewServiceId] = useState('');
+  const [reviewSubmitting, setReviewSubmitting] = useState(false);
+  const [reviewSuccess, setReviewSuccess] = useState(false);
+
+  const { avg: avgRating, count: reviewCount } = useMemo(() => getBusinessReviewStats(business), [business]);
+
+  const allReviews = useMemo(() => {
+    return business.services.flatMap(s => (s.reviews ?? []).map((r: Review) => ({ ...r, serviceName: s.name })));
+  }, [business]);
+
+  const handleSubmitReview = async () => {
+    if (reviewRating < 1 || !reviewServiceId) return;
+    setReviewSubmitting(true);
+    setReviewSuccess(false);
+    try {
+      const headers = await getAuthHeaders();
+      const res = await fetch(`/api/businesses/${business.id}/services/${reviewServiceId}/reviews`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ rating: reviewRating, comment: reviewComment }),
+      });
+      if (!res.ok) {
+        const err = await res.json();
+        alert(err.error || 'Failed to submit review');
+        return;
+      }
+      setReviewRating(0);
+      setReviewComment('');
+      setReviewServiceId('');
+      setReviewSuccess(true);
+      await refreshData();
+    } catch {
+      alert('Network error');
+    } finally {
+      setReviewSubmitting(false);
+    }
+  };
   
   const isFavorited = favorites.includes(business.id);
 
@@ -86,7 +127,10 @@ export function BusinessDetail({ business, onBack, onJoined, onChat, showBack = 
             </div>
             <div className="flex items-center gap-6 text-sm text-gray-500 font-medium mb-6">
               <div className="flex items-center gap-1.5 text-yellow-500 font-bold">
-                <Star size={16} className="fill-yellow-500" /> 4.9 ({locale === 'id' ? '1240 ulasan' : '1240 reviews'})
+                <Star size={16} className="fill-yellow-500" />
+                {reviewCount > 0
+                  ? `${avgRating.toFixed(1)} (${reviewCount} ${locale === 'id' ? 'ulasan' : 'reviews'})`
+                  : (locale === 'id' ? 'Belum ada ulasan' : 'No reviews yet')}
               </div>
               <div className="flex items-center gap-1.5">
                 <MapPin size={16} /> {business.address}
@@ -182,6 +226,97 @@ export function BusinessDetail({ business, onBack, onJoined, onChat, showBack = 
               </div>
             </div>
           )}
+
+          {/* Reviews Section */}
+          <div>
+            <h2 className="text-[20px] font-bold mb-4">{locale === 'id' ? 'Ulasan Pelanggan' : 'Customer Reviews'}</h2>
+
+            {/* Existing Reviews */}
+            {allReviews.length > 0 ? (
+              <div className="space-y-3 mb-6">
+                {allReviews.slice(0, 5).map((review) => (
+                  <div key={review.id} className="p-4 rounded-2xl border border-gray-100 dark:border-[#444746] bg-gray-50/50 dark:bg-[#1E1F20]/60">
+                    <div className="flex items-center justify-between mb-2">
+                      <div className="flex items-center gap-2">
+                        <div className="w-8 h-8 rounded-full bg-blue-100 dark:bg-blue-900/30 flex items-center justify-center text-blue-600 dark:text-blue-400 font-bold text-xs">
+                          {review.userName.charAt(0).toUpperCase()}
+                        </div>
+                        <div>
+                          <p className="text-sm font-bold">{review.userName}</p>
+                          <p className="text-[10px] text-gray-400">{review.serviceName}</p>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-0.5">
+                        {Array.from({ length: 5 }, (_, i) => (
+                          <Star key={i} size={12} className={i < review.rating ? 'fill-yellow-400 text-yellow-400' : 'text-gray-300 dark:text-gray-600'} />
+                        ))}
+                      </div>
+                    </div>
+                    {review.comment && <p className="text-sm text-gray-600 dark:text-[#C4C7C5]">{review.comment}</p>}
+                  </div>
+                ))}
+                {allReviews.length > 5 && (
+                  <p className="text-xs text-gray-400 text-center">+{allReviews.length - 5} {locale === 'id' ? 'ulasan lainnya' : 'more reviews'}</p>
+                )}
+              </div>
+            ) : (
+              <p className="text-sm text-gray-400 dark:text-[#C4C7C5] mb-6">{locale === 'id' ? 'Belum ada ulasan. Jadilah yang pertama!' : 'No reviews yet. Be the first!'}</p>
+            )}
+
+            {/* Submit Review Form */}
+            <div className="p-5 rounded-2xl border border-gray-100 dark:border-[#444746] bg-white dark:bg-[#1E1F20]">
+              <h3 className="text-sm font-bold mb-4">{locale === 'id' ? 'Tulis Ulasan' : 'Write a Review'}</h3>
+              
+              {/* Star Rating */}
+              <div className="flex items-center gap-1 mb-3">
+                {[1, 2, 3, 4, 5].map(n => (
+                  <button
+                    key={n}
+                    onClick={() => setReviewRating(n)}
+                    className="p-0.5 transition-transform hover:scale-110"
+                  >
+                    <Star size={24} className={n <= reviewRating ? 'fill-yellow-400 text-yellow-400' : 'text-gray-300 dark:text-gray-600'} />
+                  </button>
+                ))}
+                {reviewRating > 0 && <span className="ml-2 text-sm font-bold text-yellow-500">{reviewRating}/5</span>}
+              </div>
+
+              {/* Service selector */}
+              <select
+                value={reviewServiceId}
+                onChange={e => setReviewServiceId(e.target.value)}
+                className="w-full h-10 px-3 mb-3 bg-gray-50 dark:bg-[#131314] border border-gray-200 dark:border-[#444746] rounded-xl text-sm font-semibold outline-none"
+              >
+                <option value="">{locale === 'id' ? 'Pilih layanan...' : 'Select service...'}</option>
+                {business.services.map(s => (
+                  <option key={s.id} value={s.id}>{s.name}</option>
+                ))}
+              </select>
+
+              {/* Comment */}
+              <textarea
+                value={reviewComment}
+                onChange={e => setReviewComment(e.target.value)}
+                rows={2}
+                placeholder={locale === 'id' ? 'Tulis komentar (opsional)...' : 'Write a comment (optional)...'}
+                className="w-full p-3 mb-3 bg-gray-50 dark:bg-[#131314] border border-gray-200 dark:border-[#444746] rounded-xl text-sm outline-none resize-none"
+              />
+
+              <button
+                onClick={handleSubmitReview}
+                disabled={reviewSubmitting || reviewRating < 1 || !reviewServiceId}
+                className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-black dark:bg-[#A8C7FA] text-white dark:text-[#131314] text-sm font-bold transition-all hover:bg-gray-800 dark:hover:bg-[#8AB4F8] disabled:opacity-40 disabled:cursor-not-allowed"
+              >
+                <Send size={14} />
+                {reviewSubmitting ? (locale === 'id' ? 'Mengirim...' : 'Submitting...') : (locale === 'id' ? 'Kirim Ulasan' : 'Submit Review')}
+              </button>
+              {reviewSuccess && (
+                <p className="mt-2 text-xs font-bold text-green-500 animate-pulse">
+                  ✓ {locale === 'id' ? 'Ulasan berhasil dikirim!' : 'Review submitted successfully!'}
+                </p>
+              )}
+            </div>
+          </div>
         </div>
 
         {/* Right Column (Sticky) */}

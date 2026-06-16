@@ -7,10 +7,10 @@
     "dev": "tsx server.ts",
     "build": "vite build && npm run build:server",
     "build:server": "esbuild server.ts --bundle --platform=node --target=node20 --format=esm --external:dotenv --external:vite --external:ws --external:express --external:@supabase/supabase-js --external:@google/genai --outfile=app.js",
-    "start": "NODE_ENV=production node app.js",
+    "start": "node app.js",
     "start:windows": "set NODE_ENV=production&& node app.js",
     "preview": "vite preview",
-    "clean": "rm -rf dist app.js",
+    "clean": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true});require('fs').rmSync('app.js',{force:true})\"",
     "lint": "tsc --noEmit"
   },
   "dependencies": {
@@ -31,7 +31,6 @@
     "tsx": "^4.21.0",
     "typescript": "~5.8.2",
     "uuid": "^14.0.0",
-    "vite": "^6.2.0",
     "ws": "^8.20.0"
   },
   "devDependencies": {

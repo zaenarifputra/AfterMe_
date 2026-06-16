@@ -1,8 +1,10 @@
-import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import React, { createContext, useCallback, useContext, useState, useEffect, useRef, ReactNode } from 'react';
 import type { Appointment, Business, Message, QueueItem, ServicePayload, User, UserPreferences } from '../types';
 import type { Locale } from '../lib/i18n';
 import { getLocalizedBusiness } from '../lib/localizeBusiness';
 import { supabase } from '../lib/supabase';
+import { getAuthHeaders } from '../lib/authHeaders';
+import { sseManager } from '../lib/sseManager';
 import type { Session, User as SupabaseUser } from '@supabase/supabase-js';
 
 interface AppContextType {
@@ -31,6 +33,8 @@ interface AppContextType {
   updateUserPreferences: (updates: Partial<UserPreferences>) => Promise<void>;
   toggleAutoplayVideo: () => void;
   refreshData: () => Promise<void>;
+  refreshQueues: () => Promise<void>;
+  refreshMessages: () => Promise<void>;
   joinQueue: (businessId: string, serviceIds: string[], serviceNotes?: Record<string, string>) => Promise<void>;
   bookAppointment: (businessId: string, serviceIds: string[], date: string, time: string, serviceNotes?: Record<string, string>) => Promise<void>;
   cancelQueue: (queueId: string) => Promise<void>;
@@ -121,14 +125,14 @@ function readLegacySupabaseSession() {
   }
 }
 
-async function withTimeout<T>(promise: Promise<T>, message: string, timeoutMs = authRequestTimeoutMs): Promise<T> {
+async function withTimeout<T>(promise: PromiseLike<T>, message: string, timeoutMs = authRequestTimeoutMs): Promise<T> {
   let timeoutId: ReturnType<typeof setTimeout> | undefined;
   const timeoutPromise = new Promise<never>((_, reject) => {
     timeoutId = setTimeout(() => reject(new Error(message)), timeoutMs);
   });
 
   try {
-    return await Promise.race([promise, timeoutPromise]);
+    return await Promise.race<T>([promise as Promise<T>, timeoutPromise]);
   } finally {
     if (timeoutId) clearTimeout(timeoutId);
   }
@@ -259,8 +263,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
           const cached = readCachedAuthSession() ?? readLegacySupabaseSession();
           if (cached) {
             const { data, error } = await supabase.auth.setSession({
-              access_token: cached.access_token,
-              refresh_token: cached.refresh_token,
+              access_token: cached.access_token!,
+              refresh_token: cached.refresh_token!,
             });
             if (error) {
               console.warn('Cached auth session restore failed:', error.message);
@@ -277,7 +281,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       }
     };
 
-    const { data: listener } = supabase.auth.onAuthStateChange(async (event, session) => {
+    const { data: listener } = supabase.auth.onAuthStateChange(async (event: string, session: Session | null) => {
       if (!mounted) return;
       if (bootstrapping && event === 'INITIAL_SESSION') return;
       await applySession(session);
@@ -313,17 +317,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     void updateUserPreferences({ locale: l });
   };
 
-  const getAuthHeaders = async (json = true) => {
-    const headers: Record<string, string> = json ? { 'Content-Type': 'application/json' } : {};
-    const { data } = await supabase.auth.getSession();
-    if (data.session?.access_token) {
-      headers.Authorization = `Bearer ${data.session.access_token}`;
-    }
-    return headers;
-  };
-
   async function updateUserPreferences(updates: Partial<UserPreferences>) {
-    setUserPreferences(prev => {
+    setUserPreferences((prev: UserPreferences) => {
       const next = { ...prev, ...updates };
       if (updates.autoplayVideo !== undefined) localStorage.setItem('afterme_autoplay_video', String(updates.autoplayVideo));
       if (updates.theme) localStorage.setItem('afterme_theme', updates.theme);
@@ -405,7 +400,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const resendEmailConfirmation = async (email: string): Promise<{ error?: string }> => {
     try {
-      const { error } = await withTimeout(
+      const { error } = await withTimeout<{ error: { message: string } | null }>(
         supabase.auth.resend({
           type: 'signup',
           email: email.toLowerCase(),
@@ -424,7 +419,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const signInWithGoogle = async (): Promise<{ error?: string }> => {
     try {
-      const { error } = await withTimeout(
+      const { error } = await withTimeout<{ error: { message: string } | null }>(
         supabase.auth.signInWithOAuth({
           provider: 'google',
           options: {
@@ -483,7 +478,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   };
 
   const toggleAutoplayVideo = () => {
-    setAutoplayVideo(prev => {
+    setAutoplayVideo((prev: boolean) => {
       const next = !prev;
       localStorage.setItem('afterme_autoplay_video', String(next));
       void updateUserPreferences({ autoplayVideo: next });
@@ -492,10 +487,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
   };
 
   const toggleFavorite = (businessId: string) => {
-    setFavorites(prev => {
+    setFavorites((prev: string[]) => {
       const wasFavorite = prev.includes(businessId);
-      const next = prev.includes(businessId) 
-        ? prev.filter(id => id !== businessId) 
+      const next = wasFavorite
+        ? prev.filter((id: string) => id !== businessId) 
         : [...prev, businessId];
       if (!user) localStorage.setItem('afterme_favorites', JSON.stringify(next));
       if (user) {
@@ -568,6 +563,41 @@ export function AppProvider({ children }: { children: ReactNode }) {
       console.error('Refresh failed', error);
     }
   };
+
+  // Targeted refresh for queues only (avoids re-fetching everything)
+  const refreshQueues = useCallback(async () => {
+    if (!user) return;
+    try {
+      const authHeaders = await getAuthHeaders(false);
+      const qRes = await fetch(`/api/queues/user/${user.id}`, { headers: authHeaders });
+      const qData = await readArrayResponse<QueueItem>(qRes);
+      setUserQueues(qData);
+      const activeBusinessIds = Array.from(new Set(qData.map(q => q.businessId)));
+      const queuePairs = await Promise.all(
+        activeBusinessIds.map(async (businessId) => {
+          const res = await fetch(`/api/queues/business/${businessId}`, { headers: authHeaders });
+          const queues = await readArrayResponse<QueueItem>(res);
+          return [businessId, queues] as const;
+        })
+      );
+      setBusinessQueues(Object.fromEntries(queuePairs));
+    } catch (error) {
+      console.error('Queue refresh failed', error);
+    }
+  }, [user]);
+
+  // Targeted refresh for messages only
+  const refreshMessages = useCallback(async () => {
+    if (!user) return;
+    try {
+      const authHeaders = await getAuthHeaders(false);
+      const mRes = await fetch(`/api/messages/${user.id}`, { headers: authHeaders });
+      const mData = await readArrayResponse<Message>(mRes);
+      setMessages(mData);
+    } catch (error) {
+      console.error('Message refresh failed', error);
+    }
+  }, [user]);
 
   const fetchSlots = async (businessId: string) => {
     const res = await fetch(`/api/businesses/${businessId}/slots`);
@@ -646,9 +676,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         const data = await res.json().catch(() => ({}));
         throw new Error(data.error ?? 'Cancel failed');
       }
-      if (res.ok) {
-        await refreshData();
-      }
+      await refreshData();
     } catch (error) {
       console.error('Cancel failed', error);
       throw error;
@@ -700,7 +728,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  const updateNotificationSettings = async (businessId: string, settings: any) => {
+  const updateNotificationSettings = async (businessId: string, settings: Partial<Business['notificationSettings']>) => {
     try {
       const res = await fetch(`/api/businesses/${businessId}/settings`, {
         method: 'PATCH',
@@ -885,23 +913,21 @@ export function AppProvider({ children }: { children: ReactNode }) {
   };
 
   useEffect(() => {
-    // Only fetch default unauthenticated if not logged in
-    refreshData();
+    // Fetch data on mount and when user changes
+    void refreshData();
 
-    // SSE for real-time
-    const eventSource = new EventSource('/api/realtime');
-    eventSource.onmessage = (event) => {
-      const data = JSON.parse(event.data);
+    // Shared SSE for real-time updates with auto-reconnect
+    const unsubscribe = sseManager.subscribe((data) => {
       if (data.type === 'update') {
-        refreshData();
+        void refreshData();
       }
-    };
+    });
 
-    return () => eventSource.close();
+    return unsubscribe;
   }, [user]);
 
   const localizedBusinesses = React.useMemo(() => {
-    return businesses.map(b => getLocalizedBusiness(b, locale));
+    return businesses.map((b: Business) => getLocalizedBusiness(b, locale));
   }, [businesses, locale]);
 
   return (
@@ -930,6 +956,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       updateUserPreferences,
       toggleAutoplayVideo,
       refreshData,
+      refreshQueues,
+      refreshMessages,
       joinQueue,
       bookAppointment,
       cancelQueue,

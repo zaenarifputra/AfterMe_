@@ -18,12 +18,9 @@ COPY --from=builder /app/package*.json ./
 RUN npm ci --omit=dev
 
 COPY --from=builder /app/dist ./dist
-COPY --from=builder /app/server.ts ./server.ts
-
-# Install tsx globally or locally to run the server
-RUN npm install -g tsx
+COPY --from=builder /app/app.js ./app.js
 
 EXPOSE 3000
 ENV NODE_ENV=production
 
-CMD ["tsx", "server.ts"]
+CMD ["node", "app.js"]

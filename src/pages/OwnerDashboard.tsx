@@ -6,7 +6,8 @@ import type { Appointment, Business, BusinessPlanId, BusinessPlanOwnerFeature, Q
 import { useI18n } from '../lib/useI18n';
 import { getBusinessPlans } from '../lib/businessPlans';
 import { cn } from '../lib/utils';
-import { supabase } from '../lib/supabase';
+import { getAuthHeaders } from '../lib/authHeaders';
+import { sseManager } from '../lib/sseManager';
 import { OwnerAiStudio } from './owner/OwnerAiStudio';
 import { OwnerAppointments } from './owner/OwnerAppointments';
 import { OwnerChatDialog } from './owner/OwnerChatDialog';
@@ -50,12 +51,8 @@ function getDefaultCmsComponents(locale: 'en' | 'id'): CmsComponentConfig[] {
   ];
 }
 
-async function getAuthHeaders(includeJson = true) {
-  const { data } = await supabase.auth.getSession();
-  const headers: Record<string, string> = {};
-  if (includeJson) headers['Content-Type'] = 'application/json';
-  if (data.session?.access_token) headers.Authorization = `Bearer ${data.session.access_token}`;
-  return headers;
+async function _getAuthHeaders(includeJson = true) {
+  return getAuthHeaders(includeJson);
 }
 
 export function OwnerDashboard({ onExit }: { onExit?: () => void }) {
@@ -78,7 +75,7 @@ export function OwnerDashboard({ onExit }: { onExit?: () => void }) {
     deleteBusinessService,
   } = useApp();
   const { tr, locale } = useI18n();
-  const biz = businesses.find(b => b.ownerId === user?.id);
+  const biz = businesses.find((b: Business) => b.ownerId === user?.id);
 
   const [onboardingPaymentActive, setOnboardingPaymentActive] = useState(() => {
     return sessionStorage.getItem('afterme_onboarding_payment_active') === 'true';
@@ -155,7 +152,7 @@ export function OwnerDashboard({ onExit }: { onExit?: () => void }) {
   const businessPlans = useMemo(() => getBusinessPlans(locale), [locale]);
   const activePlanId = (biz?.notificationSettings?.planId ?? 'starter') as BusinessPlanId;
   const activePlan = useMemo(
-    () => businessPlans.find(plan => plan.id === activePlanId) ?? businessPlans[0]!,
+    () => businessPlans.find((plan: ReturnType<typeof getBusinessPlans>[number]) => plan.id === activePlanId) ?? businessPlans[0]!,
     [activePlanId, businessPlans]
   );
   const allowedOwnerFeatures = useMemo(() => new Set(activePlan.ownerFeatures), [activePlan]);
@@ -172,22 +169,22 @@ export function OwnerDashboard({ onExit }: { onExit?: () => void }) {
     { id: 'ai_studio', label: 'AI CS Studio', mobileLabel: 'AI Studio', icon: Sparkles },
   ], [locale]);
   const visibleOwnerTabs = useMemo(
-    () => ownerTabs.filter(tab => allowedOwnerFeatures.has(tab.id)),
+    () => ownerTabs.filter((tab: OwnerNavItem) => allowedOwnerFeatures.has(tab.id)),
     [allowedOwnerFeatures, ownerTabs]
   );
-  const visibleCmsComponents = useMemo(() => cmsComponents.filter(component => component.enabled), [cmsComponents]);
+  const visibleCmsComponents = useMemo(() => cmsComponents.filter((component: CmsComponentConfig) => component.enabled), [cmsComponents]);
   const totalGrossRevenue = useMemo(() => {
     return historyQueues
-      .filter(queue => queue.status === 'completed')
-      .reduce((sum, queue) => {
-        const queueTotal = queue.services.reduce((serviceSum, serviceId) => {
-          const service = biz?.services.find(item => item.id === serviceId);
+      .filter((queue: QueueItem) => queue.status === 'completed')
+      .reduce((sum: number, queue: QueueItem) => {
+        const queueTotal = queue.services.reduce((serviceSum: number, serviceId: string) => {
+          const service = biz?.services.find((item: Service) => item.id === serviceId);
           return serviceSum + (service?.price ?? 0);
         }, 0);
         return sum + queueTotal;
       }, 0);
   }, [biz?.services, historyQueues]);
-  const totalServedToday = historyQueues.filter(queue => queue.status === 'completed').length;
+  const totalServedToday = historyQueues.filter((queue: QueueItem) => queue.status === 'completed').length;
   const averageTicket = totalServedToday ? Math.round(totalGrossRevenue / totalServedToday) : 0;
   const chartData = useMemo(() => {
     const labels = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -265,15 +262,14 @@ export function OwnerDashboard({ onExit }: { onExit?: () => void }) {
     void fetchQueues();
     void fetchApps();
 
-    const eventSource = new EventSource('/api/realtime');
-    eventSource.onmessage = (event) => {
-      const data = JSON.parse(event.data);
+    // Shared SSE with auto-reconnect
+    const unsubscribe = sseManager.subscribe((data) => {
       if (data.type === 'update') {
         void fetchQueues();
         void fetchApps();
       }
-    };
-    return () => eventSource.close();
+    });
+    return unsubscribe;
   }, [biz?.id]);
 
   const handleCallNext = async () => {
@@ -368,7 +364,7 @@ export function OwnerDashboard({ onExit }: { onExit?: () => void }) {
     }
   };
 
-  const handleAddManualQueue = async (event: React.FormEvent) => {
+  const handleAddManualQueue = async (event: { preventDefault: () => void }) => {
     event.preventDefault();
     if (!biz || walkinServices.length === 0) return;
     setIsAddingQueue(true);
@@ -396,7 +392,7 @@ export function OwnerDashboard({ onExit }: { onExit?: () => void }) {
     }
   };
 
-  const handleSaveService = async (event: React.FormEvent) => {
+  const handleSaveService = async (event: { preventDefault: () => void }) => {
     event.preventDefault();
     if (!biz || !serviceName.trim() || !servicePrice || !serviceDuration) return;
     const serviceData: ServicePayload = {
@@ -454,7 +450,7 @@ export function OwnerDashboard({ onExit }: { onExit?: () => void }) {
     if (!biz || !sandboxInput.trim()) return;
     const userText = sandboxInput.trim();
     setSandboxInput('');
-    setSandboxMessages(prev => [...prev, { sender: 'user', text: userText, createdAt: Date.now() }]);
+    setSandboxMessages((prev: typeof sandboxMessages) => [...prev, { sender: 'user' as const, text: userText, createdAt: Date.now() }]);
     setIsTestingAi(true);
     try {
       const res = await fetch('/api/ai-studio/test', {
@@ -469,7 +465,7 @@ export function OwnerDashboard({ onExit }: { onExit?: () => void }) {
         }),
       });
       const data = await res.json().catch(() => ({}));
-      setSandboxMessages(prev => [...prev, {
+      setSandboxMessages((prev: typeof sandboxMessages) => [...prev, {
         sender: 'bot',
         text: data.text || (locale === 'id' ? 'Tidak ada respons.' : 'No response.'),
         createdAt: Date.now(),
@@ -483,7 +479,7 @@ export function OwnerDashboard({ onExit }: { onExit?: () => void }) {
     setDownloadingCsv(true);
     const rows = [
       ['Receipt No', 'Customer Name', 'Services Count', 'Status', 'Date Time'],
-      ...historyQueues.map(queue => [
+      ...historyQueues.map((queue: QueueItem) => [
         queue.id,
         queue.userName,
         String(queue.services.length),
@@ -491,7 +487,7 @@ export function OwnerDashboard({ onExit }: { onExit?: () => void }) {
         new Date(queue.createdAt).toISOString(),
       ]),
     ];
-    const csv = rows.map(row => row.map(value => `"${String(value).replace(/"/g, '""')}"`).join(',')).join('\n');
+    const csv = rows.map(row => row.map((value: string | number) => `"${String(value).replace(/"/g, '""')}"`).join(',')).join('\n');
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');

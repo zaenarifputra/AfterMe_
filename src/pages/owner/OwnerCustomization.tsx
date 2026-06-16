@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import type { Business } from '../../types';
 import { cn } from '../../lib/utils';
+import { getBusinessReviewStats } from '../../lib/utils';
 
 interface CmsComponentConfig {
   id: string;
@@ -85,7 +86,7 @@ export function OwnerCustomization({
   const slugChangeCount = biz.slugChangeCount ?? 0;
   const activePlanId = biz.notificationSettings?.planId ?? 'starter';
   const slugChangeLimit = activePlanId === 'starter' ? 0 : 2;
-  const canUploadCustomGallery = activePlanId !== 'starter';
+  const maxGalleryImages = activePlanId === 'starter' ? 2 : 5;
   const slugChangesRemaining = Math.max(0, slugChangeLimit - slugChangeCount);
   const slugLocked = slugChangesRemaining === 0 && shopSlug !== (biz.slug ?? '');
   const configuredDomain = (import.meta.env.VITE_APP_DOMAIN as string | undefined)?.trim() || 'afterme.my.id';
@@ -112,7 +113,7 @@ export function OwnerCustomization({
   };
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 animate-in fade-in-50 duration-300">
+    <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 lg:gap-8 animate-in fade-in-50 duration-300">
       
       {/* LEFT COLUMN: Editing Forms */}
       <div className="lg:col-span-2 space-y-6">
@@ -149,13 +150,13 @@ export function OwnerCustomization({
 
         {/* Tab 1: Shop Profile Settings */}
         {activeSubTab === 'profile' && (
-          <Card className="bg-white dark:bg-[#1E1F20]/60 backdrop-blur-md border border-slate-200/80 dark:border-[#303134] p-6 rounded-[28px] shadow-sm space-y-6">
-            <h3 className="text-base font-extrabold text-slate-950 dark:text-white pb-3 border-b border-slate-100 dark:border-[#303134] flex items-center gap-2">
+          <Card className="bg-white dark:bg-[#1E1F20]/60 backdrop-blur-md border border-slate-200/80 dark:border-[#303134] p-6 lg:p-7 rounded-[28px] shadow-sm space-y-5">
+            <h3 className="text-[15px] font-extrabold text-slate-950 dark:text-white pb-3.5 border-b border-slate-100 dark:border-[#303134] flex items-center gap-2.5">
               <Settings size={18} className="text-blue-500" />
               <span>{locale === 'id' ? 'Informasi Identitas Bisnis' : 'Business Identity Details'}</span>
             </h3>
 
-            <div className="space-y-4">
+            <div className="space-y-5">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="space-y-1">
                   <label className="text-[10px] font-black text-slate-400 dark:text-[#C4C7C5] uppercase tracking-widest">{locale === 'id' ? 'NAMA BISNIS' : 'BUSINESS NAME'}</label>
@@ -176,7 +177,7 @@ export function OwnerCustomization({
                 </div>
               </div>
 
-              <div className="rounded-[22px] border border-blue-100 bg-blue-50/30 p-4 dark:border-[#A8C7FA]/20 dark:bg-[#A8C7FA]/5 space-y-3">
+              <div className="rounded-2xl border border-blue-100/80 bg-blue-50/20 p-4 dark:border-[#A8C7FA]/15 dark:bg-[#A8C7FA]/5 space-y-3">
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
                   <div>
                     <p className="text-[10px] font-black uppercase tracking-widest text-blue-600 dark:text-[#A8C7FA] flex items-center gap-1.5">
@@ -224,12 +225,12 @@ export function OwnerCustomization({
 
                 {(
                   <div className={cn(
-                    "flex items-start gap-2 rounded-2xl p-3 text-[11px] font-semibold leading-relaxed",
+                    "flex items-center gap-2 rounded-xl px-3 py-2 text-[11px] font-semibold leading-relaxed",
                     slugChangesRemaining > 0
-                      ? "bg-white text-slate-500 dark:bg-[#131314]/70 dark:text-[#C4C7C5]"
-                      : "bg-amber-500/10 text-amber-700 dark:text-amber-300"
+                      ? "bg-white/60 text-slate-500 dark:bg-[#131314]/50 dark:text-[#C4C7C5]"
+                      : "bg-amber-500/5 text-amber-600/80 dark:text-amber-400/80"
                   )}>
-                    <AlertCircle size={15} className="mt-0.5 shrink-0" />
+                    <AlertCircle size={14} className="shrink-0 opacity-60" />
                     <span>
                       {slugChangesRemaining > 0
                         ? (locale === 'id'
@@ -243,7 +244,7 @@ export function OwnerCustomization({
                 )}
 
                 {slugLocked && (
-                  <div className="rounded-2xl bg-red-500/10 border border-red-500/20 p-3 text-[11px] font-bold text-red-500">
+                  <div className="rounded-xl bg-red-500/5 border border-red-500/10 px-3 py-2 text-[11px] font-semibold text-red-400 dark:text-red-400/80">
                     {locale === 'id'
                       ? 'Link baru tidak bisa disimpan karena batas edit paket sudah habis.'
                       : 'The new link cannot be saved because the plan edit limit is used.'}
@@ -251,7 +252,7 @@ export function OwnerCustomization({
                 )}
               </div>
 
-              <div className="space-y-1">
+              <div className="space-y-1.5">
                 <label className="text-[10px] font-black text-slate-400 dark:text-[#C4C7C5] uppercase tracking-widest">{locale === 'id' ? 'DESKRIPSI SINGKAT' : 'SHORT DESCRIPTION'}</label>
                 <input
                   type="text"
@@ -261,30 +262,36 @@ export function OwnerCustomization({
                 />
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="space-y-1">
-                  <label className="text-[10px] font-black text-slate-400 dark:text-[#C4C7C5] uppercase tracking-widest">{locale === 'id' ? 'JAM OPERASIONAL' : 'OPENING HOURS'}</label>
-                  <input
-                    type="text"
-                    value={shopHours}
-                    onChange={e => setShopHours(e.target.value)}
-                    placeholder="e.g. 09:00 - 19:00"
-                    className="w-full h-11 px-4 bg-slate-50 dark:bg-[#131314]/80 border border-slate-200 dark:border-[#303134] rounded-2xl outline-none text-[14px] font-semibold text-slate-950 dark:text-white focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <label className="text-[10px] font-black text-slate-400 dark:text-[#C4C7C5] uppercase tracking-widest">{locale === 'id' ? 'ALAMAT LOKASI' : 'ADDRESS'}</label>
-                  <input
-                    type="text"
-                    value={shopAddress}
-                    onChange={e => setShopAddress(e.target.value)}
-                    className="w-full h-11 px-4 bg-slate-50 dark:bg-[#131314]/80 border border-slate-200/80 dark:border-[#303134] rounded-2xl outline-none text-[14px] font-semibold text-slate-950 dark:text-white focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all"
-                  />
+              {/* Location & Schedule grouped section */}
+              <div className="space-y-4 pt-1">
+                <p className="text-[10px] font-black text-slate-400 dark:text-slate-500 uppercase tracking-widest">
+                  {locale === 'id' ? 'Lokasi & Jadwal' : 'Location & Schedule'}
+                </p>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="space-y-1.5">
+                    <label className="text-[10px] font-black text-slate-400 dark:text-[#C4C7C5] uppercase tracking-widest">{locale === 'id' ? 'JAM OPERASIONAL' : 'OPENING HOURS'}</label>
+                    <input
+                      type="text"
+                      value={shopHours}
+                      onChange={e => setShopHours(e.target.value)}
+                      placeholder="e.g. 09:00 - 19:00"
+                      className="w-full h-11 px-4 bg-slate-50 dark:bg-[#131314]/80 border border-slate-200 dark:border-[#303134] rounded-2xl outline-none text-[14px] font-semibold text-slate-950 dark:text-white focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="text-[10px] font-black text-slate-400 dark:text-[#C4C7C5] uppercase tracking-widest">{locale === 'id' ? 'ALAMAT LOKASI' : 'ADDRESS'}</label>
+                    <input
+                      type="text"
+                      value={shopAddress}
+                      onChange={e => setShopAddress(e.target.value)}
+                      className="w-full h-11 px-4 bg-slate-50 dark:bg-[#131314]/80 border border-slate-200 dark:border-[#303134] rounded-2xl outline-none text-[14px] font-semibold text-slate-950 dark:text-white focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all"
+                    />
+                  </div>
                 </div>
               </div>
 
-              <div className="space-y-1">
-                <label className="text-[10px] font-black text-slate-400 dark:text-[#C4C7C5] uppercase tracking-widest">{locale === 'id' ? 'CATATAN KUNJUNGAN BAGI PELANGGAN' : 'VISITOR NOTICE / CATATAN KUNJUNGAN'}</label>
+              <div className="space-y-1.5">
+                <label className="text-[10px] font-black text-slate-400 dark:text-[#C4C7C5] uppercase tracking-widest">{locale === 'id' ? 'CATATAN KUNJUNGAN BAGI PELANGGAN' : 'VISITOR NOTICE'}</label>
                 <textarea
                   value={shopNotes}
                   onChange={e => setShopNotes(e.target.value)}
@@ -294,35 +301,35 @@ export function OwnerCustomization({
                 />
               </div>
 
-              <div className="rounded-[22px] border border-slate-200 bg-slate-50/70 p-4 dark:border-[#303134] dark:bg-[#131314]/50 space-y-4">
-                <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+              <div className="rounded-2xl border border-slate-200/80 bg-slate-50/50 p-5 dark:border-[#303134]/80 dark:bg-[#131314]/40 space-y-5">
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                   <div>
                     <p className="text-[10px] font-black uppercase tracking-widest text-slate-500 dark:text-[#C4C7C5]">
                       {locale === 'id' ? 'Media & Gallery Publik' : 'Public Media & Gallery'}
                     </p>
-                    <p className="mt-1 text-[12px] font-semibold text-slate-500 dark:text-[#C4C7C5]">
+                    <p className="mt-1 text-[11px] font-semibold text-slate-400 dark:text-slate-500">
                       {locale === 'id'
                         ? 'Gambar utama dan gallery ini tampil di halaman toko pelanggan.'
                         : 'This hero image and gallery appear on the customer storefront.'}
                     </p>
                   </div>
                   <span className={cn(
-                    'w-fit rounded-full px-3 py-1 text-[10px] font-black',
-                    canUploadCustomGallery
-                      ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-300'
-                      : 'bg-amber-500/10 text-amber-700 dark:text-amber-300'
+                    'w-fit rounded-full px-2.5 py-1 text-[10px] font-black whitespace-nowrap',
+                    shopImages.length >= maxGalleryImages
+                      ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400'
+                      : 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
                   )}>
-                    {canUploadCustomGallery
-                      ? (locale === 'id' ? 'Upload bebas' : 'Custom upload')
-                      : (locale === 'id' ? 'Paket gratis terbatas' : 'Free plan limited')}
+                    {shopImages.length}/{maxGalleryImages} {activePlanId === 'starter'
+                      ? (locale === 'id' ? 'foto (gratis)' : 'photos (free)')
+                      : (locale === 'id' ? 'foto' : 'photos')}
                   </span>
                 </div>
 
-                <div className="space-y-2">
+                <div className="space-y-2.5">
                   <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 dark:text-[#C4C7C5]">
                     {locale === 'id' ? 'Gambar Utama' : 'Hero Image'}
                   </label>
-                  <div className="grid gap-3 md:grid-cols-[160px_1fr] md:items-center">
+                  <div className="grid gap-3 md:grid-cols-[140px_1fr] md:items-center">
                     <div className="h-24 overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-[#303134] dark:bg-[#1E1F20]">
                       <img
                         src={shopImageUrl || biz.imageUrl || 'https://images.unsplash.com/photo-1542838132-92c53300491e?w=800&q=80'}
@@ -338,8 +345,7 @@ export function OwnerCustomization({
                         placeholder="https://..."
                         className="w-full h-11 px-4 bg-white dark:bg-[#131314]/80 border border-slate-200 dark:border-[#303134] rounded-2xl outline-none text-[13px] font-semibold text-slate-950 dark:text-white focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all"
                       />
-                      {canUploadCustomGallery && (
-                        <label className="inline-flex h-9 cursor-pointer items-center rounded-xl bg-slate-900 px-4 text-[11px] font-black text-white transition-all hover:bg-black active:scale-[0.98] dark:bg-[#A8C7FA] dark:text-slate-950">
+                      <label className="inline-flex h-9 cursor-pointer items-center rounded-xl bg-slate-900 px-4 text-[11px] font-black text-white transition-all hover:bg-black active:scale-[0.98] dark:bg-[#A8C7FA] dark:text-slate-950">
                           {locale === 'id' ? 'Upload Gambar Utama' : 'Upload Hero Image'}
                           <input
                             type="file"
@@ -352,17 +358,20 @@ export function OwnerCustomization({
                             }}
                           />
                         </label>
-                      )}
                     </div>
                   </div>
                 </div>
 
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between gap-3">
+                <div className="space-y-2.5 pt-1">
+                  <div className="flex items-center gap-3">
                     <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 dark:text-[#C4C7C5]">
                       Gallery
                     </label>
-                    {canUploadCustomGallery && (
+                    <span className="text-[10px] font-bold text-slate-400 dark:text-slate-500">
+                      {shopImages.length}/{maxGalleryImages}
+                    </span>
+                    <div className="flex-1" />
+                    {shopImages.length < maxGalleryImages && (
                       <label className="inline-flex h-8 cursor-pointer items-center rounded-xl bg-blue-50 px-3 text-[10px] font-black text-blue-600 transition-all hover:bg-blue-100 active:scale-[0.98] dark:bg-blue-500/10 dark:text-[#A8C7FA]">
                         {locale === 'id' ? 'Tambah Foto' : 'Add Photo'}
                         <input
@@ -371,7 +380,7 @@ export function OwnerCustomization({
                           className="hidden"
                           onChange={event => {
                             const file = event.target.files?.[0];
-                            if (file) uploadImageAsDataUrl(file, value => setShopImages(prev => [...prev, value].slice(0, 8)));
+                            if (file) uploadImageAsDataUrl(file, value => setShopImages(prev => [...prev, value].slice(0, maxGalleryImages)));
                             event.currentTarget.value = '';
                           }}
                         />
@@ -379,29 +388,29 @@ export function OwnerCustomization({
                     )}
                   </div>
 
-                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                     {shopImages.map((image, index) => (
-                      <div key={`${image}-${index}`} className="group relative h-20 overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-[#303134] dark:bg-[#1E1F20]">
+                      <div key={`${image}-${index}`} className="group relative aspect-square overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-[#303134] dark:bg-[#1E1F20]">
                         <img src={image} alt="" className="h-full w-full object-cover" />
                         <button
                           type="button"
                           onClick={() => setShopImages(prev => prev.filter((_, itemIndex) => itemIndex !== index))}
-                          className="absolute right-1.5 top-1.5 rounded-full bg-black/70 px-2 py-1 text-[10px] font-black text-white opacity-0 transition-opacity group-hover:opacity-100"
+                          className="absolute right-1.5 top-1.5 rounded-full bg-black/60 backdrop-blur-sm w-6 h-6 flex items-center justify-center text-white opacity-0 transition-opacity group-hover:opacity-100"
                         >
-                          {locale === 'id' ? 'Hapus' : 'Remove'}
+                          <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
                         </button>
                       </div>
                     ))}
-                    {shopImages.length < 8 && (
+                    {shopImages.length < maxGalleryImages && (
                       <button
                         type="button"
                         onClick={() => {
                           const nextImage = shopImageUrl || biz.imageUrl;
-                          if (nextImage) setShopImages(prev => [...prev, nextImage].slice(0, 8));
+                          if (nextImage) setShopImages(prev => [...prev, nextImage].slice(0, maxGalleryImages));
                         }}
-                        className="h-20 rounded-2xl border border-dashed border-slate-300 text-[11px] font-black text-slate-400 transition-all hover:border-blue-400 hover:text-blue-500 dark:border-[#444746]"
+                        className="aspect-square rounded-2xl border-2 border-dashed border-slate-200 text-[11px] font-black text-slate-400 transition-all hover:border-blue-400 hover:text-blue-500 dark:border-[#444746] flex items-center justify-center"
                       >
-                        {locale === 'id' ? 'Pakai Gambar Utama' : 'Use Hero Image'}
+                        <span className="text-center px-2">{locale === 'id' ? '+ Gambar Utama' : '+ Hero Image'}</span>
                       </button>
                     )}
                   </div>
@@ -409,12 +418,12 @@ export function OwnerCustomization({
               </div>
             </div>
 
-            <div className="pt-4 border-t border-slate-100 dark:border-[#303134] flex items-center gap-3.5 mt-2">
+            <div className="pt-5 border-t border-slate-100 dark:border-[#303134]/60 flex items-center gap-3">
               <button
                 type="button"
                 onClick={handleSaveProfile}
                 disabled={isSavingProfile || slugLocked}
-                className="h-11 px-5 rounded-2xl bg-blue-500 hover:bg-blue-600 text-white dark:bg-[#A8C7FA] dark:text-slate-900 dark:hover:bg-[#8AB4F8] font-black text-xs transition-all active:scale-[0.98] shadow-md cursor-pointer disabled:opacity-40"
+                className="h-10 px-6 rounded-xl bg-blue-500 hover:bg-blue-600 text-white dark:bg-[#A8C7FA] dark:text-slate-900 dark:hover:bg-[#8AB4F8] font-black text-[11px] transition-all active:scale-[0.98] shadow-sm cursor-pointer disabled:opacity-40"
               >
                 {isSavingProfile ? 'Saving...' : (locale === 'id' ? 'Simpan Perubahan' : 'Save Changes')}
               </button>
@@ -434,8 +443,8 @@ export function OwnerCustomization({
 
         {/* Tab 2: Branding Colors & Mini CMS */}
         {activeSubTab === 'branding' && (
-          <Card className="bg-white dark:bg-[#1E1F20]/60 backdrop-blur-md border border-slate-200/80 dark:border-[#303134] p-6 rounded-[28px] shadow-sm space-y-6">
-            <h3 className="text-base font-extrabold text-slate-950 dark:text-white pb-3 border-b border-slate-100 dark:border-[#303134] flex items-center gap-2">
+          <Card className="bg-white dark:bg-[#1E1F20]/60 backdrop-blur-md border border-slate-200/80 dark:border-[#303134] p-6 lg:p-7 rounded-[28px] shadow-sm space-y-5">
+            <h3 className="text-[15px] font-extrabold text-slate-950 dark:text-white pb-3.5 border-b border-slate-100 dark:border-[#303134] flex items-center gap-2.5">
               <Palette size={18} className="text-blue-500" />
               <span>{locale === 'id' ? 'Warna Tema & Mini CMS' : 'Brand Coloring & Layout Widgets'}</span>
             </h3>
@@ -575,23 +584,23 @@ export function OwnerCustomization({
 
       </div>
 
-      {/* RIGHT COLUMN: Real-time Live Customer Preview Card (Matches BusinessDetail view layout) */}
+      {/* RIGHT COLUMN: Real-time Live Customer Preview Card */}
       <div className="lg:col-span-1">
-        <div className="sticky top-[100px] space-y-4">
+        <div className="sticky top-[100px] space-y-3">
           <div className="flex items-center gap-2 px-1">
-            <Sparkles size={16} className="text-amber-500" />
-            <span className="text-[11px] font-black uppercase tracking-wider text-slate-400 dark:text-[#C4C7C5]">
-              {locale === 'id' ? 'LIVE PRATINJAU PELANGGAN' : 'LIVE CUSTOMER CARD PREVIEW'}
+            <Sparkles size={15} className="text-amber-500" />
+            <span className="text-[10px] font-black uppercase tracking-widest text-slate-400 dark:text-slate-500">
+              {locale === 'id' ? 'PRATINJAU LANGSUNG' : 'LIVE PREVIEW'}
             </span>
           </div>
 
-          <Card className="bg-white dark:bg-[#1E1F20] rounded-[28px] overflow-hidden shadow-md border border-gray-100 dark:border-[#444746] transition-all">
+          <Card className="bg-white dark:bg-[#1E1F20] rounded-[24px] overflow-hidden shadow-lg border border-gray-100 dark:border-[#303134] transition-all">
             {/* Visual Store Banner */}
-            <div className="w-full h-40 bg-slate-100 dark:bg-slate-800 relative flex items-center justify-center overflow-hidden">
+            <div className="w-full h-36 bg-slate-100 dark:bg-slate-800 relative flex items-center justify-center overflow-hidden">
               <img 
-                src={biz.imageUrl || "https://images.unsplash.com/photo-1542838132-92c53300491e?w=800&q=80"} 
+                src={shopImageUrl || biz.imageUrl || "https://images.unsplash.com/photo-1542838132-92c53300491e?w=800&q=80"} 
                 alt={shopName} 
-                className="w-full h-full object-cover opacity-85"
+                className="w-full h-full object-cover opacity-90"
                 onError={(e) => { e.currentTarget.src = `https://loremflickr.com/600/300/business?lock=${biz.id.replace(/\D/g, '')}`; }}
               />
               <div className="absolute top-3 left-3 bg-black/60 backdrop-blur-sm text-white px-2.5 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider">
@@ -600,59 +609,62 @@ export function OwnerCustomization({
             </div>
 
             {/* Branding details */}
-            <div className="p-5 space-y-4">
+            <div className="p-5 space-y-3.5">
               <div>
                 <div className="flex justify-between items-start gap-2">
-                  <h4 className="font-extrabold text-[20px] text-slate-900 dark:text-white leading-tight truncate">
+                  <h4 className="font-extrabold text-[18px] text-slate-900 dark:text-white leading-tight truncate">
                     {shopName || (locale === 'id' ? 'Nama Toko Anda' : 'Your Shop Name')}
                   </h4>
-                  <button type="button" className="text-gray-400 dark:text-slate-500 hover:text-red-500">
-                    <Heart size={18} />
+                  <button type="button" className="text-gray-300 dark:text-slate-600 hover:text-red-500 transition-colors shrink-0">
+                    <Heart size={17} />
                   </button>
                 </div>
                 
-                <div className="flex items-center gap-3.5 text-xs text-gray-500 dark:text-[#C4C7C5] font-semibold mt-1">
+                <div className="flex items-center gap-2.5 text-[11px] text-gray-500 dark:text-slate-500 font-semibold mt-1.5">
                   <div className="flex items-center gap-0.5 text-yellow-500">
-                    <Star size={14} className="fill-yellow-500 text-yellow-500" />
-                    <span>4.9</span>
+                    <Star size={13} className="fill-yellow-500 text-yellow-500" />
+                    <span>{(() => {
+                      const { avg, count } = getBusinessReviewStats(biz);
+                      return count > 0 ? `${avg.toFixed(1)} (${count})` : '—';
+                    })()}</span>
                   </div>
-                  <span className="text-slate-300 dark:text-slate-600">•</span>
+                  <span className="text-slate-200 dark:text-slate-700">•</span>
                   <div className="flex items-center gap-1 truncate max-w-[150px]">
-                    <MapPin size={13} className="shrink-0" />
+                    <MapPin size={12} className="shrink-0" />
                     <span className="truncate">{shopAddress || (locale === 'id' ? 'Alamat belum diatur' : 'No address set')}</span>
                   </div>
                 </div>
               </div>
 
               {/* Description */}
-              <p className="text-[12.5px] text-slate-600 dark:text-[#C4C7C5] leading-relaxed italic">
+              <p className="text-[12px] text-slate-500 dark:text-slate-500 leading-relaxed italic line-clamp-2">
                 "{shopDesc || (locale === 'id' ? 'Silakan tambahkan deskripsi profil bisnis Anda...' : 'Please add a profile description for your store...')}"
               </p>
 
-              {/* Wait Info Stats */}
-              <div className="grid grid-cols-2 gap-3 bg-slate-50 dark:bg-[#131314]/40 p-3 rounded-2xl border border-slate-100 dark:border-[#303134]">
+              {/* Wait Info Stats - real-time from biz data */}
+              <div className="grid grid-cols-2 gap-2.5 bg-slate-50 dark:bg-[#131314]/30 p-3 rounded-xl border border-slate-100 dark:border-[#303134]/60">
                 <div>
-                  <span className="text-[9px] font-black text-slate-400 dark:text-slate-500 block uppercase">Estimated Wait</span>
-                  <span className="text-lg font-black text-slate-800 dark:text-slate-200 mt-0.5 block flex items-center gap-1">
-                    <Clock size={14} className="text-blue-500" /> 15m
+                  <span className="text-[9px] font-black text-slate-400 dark:text-slate-600 block uppercase">{locale === 'id' ? 'Est. Tunggu' : 'Est. Wait'}</span>
+                  <span className="text-base font-black text-slate-700 dark:text-slate-300 mt-0.5 block flex items-center gap-1">
+                    <Clock size={13} className="text-blue-500" /> {biz.totalWaiting * biz.avgWaitTimePerPerson}m
                   </span>
                 </div>
                 <div>
-                  <span className="text-[9px] font-black text-slate-400 dark:text-slate-500 block uppercase">People Waiting</span>
-                  <span className="text-lg font-black text-slate-800 dark:text-slate-200 mt-0.5 block">0 guests</span>
+                  <span className="text-[9px] font-black text-slate-400 dark:text-slate-600 block uppercase">{locale === 'id' ? 'Menunggu' : 'Waiting'}</span>
+                  <span className="text-base font-black text-slate-700 dark:text-slate-300 mt-0.5 block">{biz.totalWaiting} {locale === 'id' ? 'orang' : 'people'}</span>
                 </div>
               </div>
 
               {/* Notice Area */}
-              <div className="p-3.5 rounded-2xl bg-amber-500/5 border border-amber-500/10 text-[11.5px] text-amber-600 dark:text-amber-400 font-semibold leading-relaxed">
-                <span className="font-bold block text-[10px] text-amber-500 uppercase tracking-wider mb-0.5">Notice / Catatan Kunjungan:</span>
+              <div className="p-3 rounded-xl bg-amber-500/5 border border-amber-500/10 text-[11px] text-amber-600/90 dark:text-amber-400/80 font-semibold leading-relaxed">
+                <span className="font-bold block text-[9px] text-amber-500/80 uppercase tracking-wider mb-0.5">{locale === 'id' ? 'Catatan Kunjungan' : 'Notice'}:</span>
                 {shopNotes || (locale === 'id' ? 'Tidak ada catatan kunjungan saat ini.' : 'No notices active at the moment.')}
               </div>
 
               {/* Join Button themed with chosen accentColor */}
               <button 
                 type="button"
-                className="w-full h-11 rounded-2xl text-white font-extrabold text-xs transition-all flex items-center justify-center gap-1.5 shadow-md active:scale-95"
+                className="w-full h-10 rounded-xl text-white font-extrabold text-[11px] transition-all flex items-center justify-center gap-1.5 shadow-sm active:scale-[0.98]"
                 style={{ backgroundColor: accentColor || '#A8C7FA', color: accentColor === '#A8C7FA' ? '#131314' : '#ffffff' }}
               >
                 <span>{locale === 'id' ? 'Bergabung Antrean' : 'Join Queue'}</span>

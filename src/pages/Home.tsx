@@ -3,6 +3,7 @@ import { MapPin, Clock, Star, Ghost } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { useI18n } from '../lib/useI18n';
 import { EmptyState } from '../components/ui/Base';
+import { getBusinessReviewStats } from '../lib/utils';
 import type { Business } from '../types';
 
 interface HomeProps {
@@ -14,7 +15,7 @@ interface HomeProps {
 export function Home({ onSelectBusiness }: HomeProps) {
   const { businesses } = useApp();
   const { tr, t, locale } = useI18n();
-  const [activeCategory, setActiveCategory] = useState(t.home.categories[0]);
+  const [activeCategory, setActiveCategory] = useState<string>(t.home.categories[0]);
   
   const categories = t.home.categories;
   
@@ -84,7 +85,11 @@ export function Home({ onSelectBusiness }: HomeProps) {
                     onError={(e) => { e.currentTarget.src = `https://loremflickr.com/800/600/business?lock=${biz.id.replace(/\D/g, '') || '1'}`; }}
                   />
                   <div className="absolute top-3 right-3 bg-white dark:bg-[#131314] px-2 py-1 rounded-full flex items-center gap-1 text-[12px] font-bold text-gray-800 dark:text-[#E3E3E3] shadow-sm">
-                    <Star size={12} className="fill-yellow-400 text-yellow-400" /> 4.9
+                    <Star size={12} className="fill-yellow-400 text-yellow-400" />
+                    {(() => {
+                      const { avg, count } = getBusinessReviewStats(biz);
+                      return count > 0 ? avg.toFixed(1) : '—';
+                    })()}
                   </div>
                 </div>
                 

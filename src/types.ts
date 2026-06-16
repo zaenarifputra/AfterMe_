@@ -1,5 +1,3 @@
-import type { ReactNode } from "react";
-
 export interface Review {
   id: string;
   userId: string;
@@ -10,7 +8,7 @@ export interface Review {
 }
 
 export interface Service {
-  desc: ReactNode;
+  desc?: string;
   id: string;
   name: string;
   price: number;
