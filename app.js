@@ -1,8 +1,31 @@
+"use strict";
+var __create = Object.create;
+var __defProp = Object.defineProperty;
+var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
+var __getOwnPropNames = Object.getOwnPropertyNames;
+var __getProtoOf = Object.getPrototypeOf;
+var __hasOwnProp = Object.prototype.hasOwnProperty;
+var __copyProps = (to, from, except, desc) => {
+  if (from && typeof from === "object" || typeof from === "function") {
+    for (let key of __getOwnPropNames(from))
+      if (!__hasOwnProp.call(to, key) && key !== except)
+        __defProp(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc(from, key)) || desc.enumerable });
+  }
+  return to;
+};
+var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__getProtoOf(mod)) : {}, __copyProps(
+  // If the importer is in node compatibility mode or this is not an ESM
+  // file that has been converted to a CommonJS file using a Babel-
+  // compatible transform (i.e. "__esModule" has not been set), then set
+  // "default" to the CommonJS "module.exports" for node compatibility.
+  isNodeMode || !mod || !mod.__esModule ? __defProp(target, "default", { value: mod, enumerable: true }) : target,
+  mod
+));
+
 // server.ts
-import { config } from "dotenv";
-import express from "express";
-import path from "path";
-import { fileURLToPath } from "url";
+var import_dotenv = require("dotenv");
+var import_express = __toESM(require("express"));
+var import_path = __toESM(require("path"));
 
 // node_modules/uuid/dist-node/stringify.js
 var byteToHex = [];
@@ -49,17 +72,17 @@ function _v4(options, buf, offset) {
 var v4_default = v4;
 
 // server.ts
-import { createClient } from "@supabase/supabase-js";
-import { GoogleGenAI } from "@google/genai";
-import { createHash } from "crypto";
-import WebSocket from "ws";
-config({ path: ".env.local" });
-config();
-var ai = process.env.GEMINI_API_KEY ? new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY }) : null;
+var import_supabase_js = require("@supabase/supabase-js");
+var import_genai = require("@google/genai");
+var import_crypto = require("crypto");
+var import_ws = __toESM(require("ws"));
+(0, import_dotenv.config)({ path: ".env.local" });
+(0, import_dotenv.config)({ path: ".env.production" });
+(0, import_dotenv.config)();
+var ai = process.env.GEMINI_API_KEY ? new import_genai.GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY }) : null;
 if (!ai) {
   console.warn("WARNING: GEMINI_API_KEY is not set. AI Studio features will run in offline/fallback mode.");
 }
-var __dirname = path.dirname(fileURLToPath(import.meta.url));
 var supabaseUrl = process.env.SUPABASE_URL;
 var supabaseAnonKey = process.env.SUPABASE_ANON_KEY;
 if (!supabaseUrl || !supabaseAnonKey) {
@@ -79,11 +102,11 @@ if (!process.env.SUPABASE_SERVICE_ROLE_KEY) {
 }
 var supabaseClientOptions = {
   realtime: {
-    transport: WebSocket
+    transport: import_ws.default
   }
 };
-var supabase = createClient(SUPABASE_URL, supabaseServerKey, supabaseClientOptions);
-var supabaseAuth = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, supabaseClientOptions);
+var supabase = (0, import_supabase_js.createClient)(SUPABASE_URL, supabaseServerKey, supabaseClientOptions);
+var supabaseAuth = (0, import_supabase_js.createClient)(SUPABASE_URL, SUPABASE_ANON_KEY, supabaseClientOptions);
 var ownerPlanPrices = {
   growth: 99e3,
   pro: 249e3
@@ -154,7 +177,7 @@ function getSlugChangeLimit(planId) {
 }
 function createMidtransSignature(orderId, statusCode, grossAmount) {
   const { serverKey } = getMidtransConfig();
-  return createHash("sha512").update(`${orderId}${statusCode}${grossAmount}${serverKey}`).digest("hex");
+  return (0, import_crypto.createHash)("sha512").update(`${orderId}${statusCode}${grossAmount}${serverKey}`).digest("hex");
 }
 function isMidtransPaidStatus(notification) {
   const status = notification?.transaction_status;
@@ -236,9 +259,9 @@ function getSupabaseForRequest(req) {
   if (process.env.SUPABASE_SERVICE_ROLE_KEY) return supabase;
   const token = getBearerToken(req);
   if (!token) return supabase;
-  return createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+  return (0, import_supabase_js.createClient)(SUPABASE_URL, SUPABASE_ANON_KEY, {
     realtime: {
-      transport: WebSocket
+      transport: import_ws.default
     },
     auth: {
       autoRefreshToken: false,
@@ -505,9 +528,9 @@ async function syncBusinessQueueStats(businessId) {
   await supabase.from("businesses").update(update).eq("id", businessId);
 }
 async function startServer() {
-  const app = express();
-  app.use(express.json({ limit: "3mb" }));
-  app.use(express.urlencoded({ extended: true, limit: "3mb" }));
+  const app = (0, import_express.default)();
+  app.use(import_express.default.json({ limit: "3mb" }));
+  app.use(import_express.default.urlencoded({ extended: true, limit: "3mb" }));
   app.post("/api/auth/login", (_req, res) => {
     res.status(410).json({ error: "Legacy auth endpoint removed. Use Supabase Auth." });
   });
@@ -1680,12 +1703,12 @@ PENTING:
   });
   const port = parseInt(process.env.PORT ?? "3000", 10);
   if (process.env.NODE_ENV === "production") {
-    app.use(express.static(path.resolve("dist")));
+    app.use(import_express.default.static(import_path.default.resolve("dist")));
     app.get("*", (req, res, next) => {
       if (req.path.startsWith("/api/")) {
         return next();
       }
-      res.sendFile(path.resolve("dist/index.html"));
+      res.sendFile(import_path.default.resolve("dist/index.html"));
     });
   } else {
     const { createServer: createViteServer } = await import("vite");

@@ -1,9 +1,9 @@
 import { config } from 'dotenv';
 config({ path: '.env.local' });
+config({ path: '.env.production' }); // fallback for production deployments
 config(); // fallback ke .env jika ada
 import express, { type Request, type Response } from 'express';
 import path from 'path';
-import { fileURLToPath } from 'url';
 import { v4 as uuidv4 } from 'uuid';
 import { createClient } from '@supabase/supabase-js';
 import { GoogleGenAI } from '@google/genai';
@@ -19,7 +19,7 @@ if (!ai) {
   console.warn('WARNING: GEMINI_API_KEY is not set. AI Studio features will run in offline/fallback mode.');
 }
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
+// __dirname not needed — path.resolve() uses process.cwd() which is the app root on cPanel
 
 // ── Supabase client ──────────────────────────────────────────
 const supabaseUrl = process.env.SUPABASE_URL;

@@ -64,7 +64,7 @@ export function LoginPage({ onBack }: { onBack?: () => void }) {
   const [isResendingConfirmation, setIsResendingConfirmation] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
-  const canResendConfirmation = errorMsg.toLowerCase().includes('email belum dikonfirmasi') && email.trim().length > 0;
+  const canResendConfirmation = (errorMsg.toLowerCase().includes('email belum dikonfirmasi') || successMsg.toLowerCase().includes('kirim ulang email konfirmasi')) && email.trim().length > 0;
 
   const handleGoogleSignIn = async () => {
     setIsSubmitting(true);
@@ -132,13 +132,21 @@ export function LoginPage({ onBack }: { onBack?: () => void }) {
         setPassword('');
         setConfirmPassword('');
         setErrorMsg('');
-        setSuccessMsg(
-          result.needsEmailConfirmation
-            ? (locale === 'id'
-              ? 'Akun berhasil dibuat. Cek inbox atau spam, lalu klik tautan konfirmasi sebelum masuk.'
-              : 'Account created. Check your inbox or spam folder, then click the confirmation link before signing in.')
-            : (locale === 'id' ? 'Akun berhasil dibuat. Silakan masuk untuk melanjutkan.' : 'Account created. Please sign in to continue.')
-        );
+        if (result.emailSendFailed) {
+          setSuccessMsg(
+            locale === 'id'
+              ? 'Akun berhasil dibuat, tetapi email konfirmasi gagal dikirim. Silakan masuk dan klik "Kirim ulang email konfirmasi" jika diperlukan.'
+              : 'Account created, but confirmation email could not be sent. Please sign in and click "Resend confirmation email" if needed.'
+          );
+        } else {
+          setSuccessMsg(
+            result.needsEmailConfirmation
+              ? (locale === 'id'
+                ? 'Akun berhasil dibuat. Cek inbox atau spam, lalu klik tautan konfirmasi sebelum masuk.'
+                : 'Account created. Check your inbox or spam folder, then click the confirmation link before signing in.')
+              : (locale === 'id' ? 'Akun berhasil dibuat. Silakan masuk untuk melanjutkan.' : 'Account created. Please sign in to continue.')
+          );
+        }
       } finally {
         setIsSubmitting(false);
       }
@@ -224,8 +232,20 @@ export function LoginPage({ onBack }: { onBack?: () => void }) {
                     </div>
                   )}
                   {successMsg && (
-                    <div className="px-4 py-3 rounded-[14px] bg-emerald-500/10 border border-emerald-500/20 text-emerald-300 text-[13px] font-semibold leading-relaxed text-center">
-                      {successMsg}
+                    <div className="px-4 py-3 rounded-[14px] bg-emerald-500/10 border border-emerald-500/20 text-emerald-300 text-[13px] font-semibold leading-relaxed text-center space-y-3">
+                      <p>{successMsg}</p>
+                      {canResendConfirmation && (
+                        <button
+                          type="button"
+                          onClick={handleResendConfirmation}
+                          disabled={isResendingConfirmation}
+                          className="inline-flex items-center justify-center rounded-[12px] border border-emerald-400/40 px-3 py-2 text-[12px] font-bold text-emerald-200 transition-colors hover:bg-emerald-500/15 disabled:opacity-60"
+                        >
+                          {isResendingConfirmation
+                            ? (locale === 'id' ? 'Mengirim...' : 'Sending...')
+                            : (locale === 'id' ? 'Kirim ulang email konfirmasi' : 'Resend confirmation email')}
+                        </button>
+                      )}
                     </div>
                   )}
                   {view === 'signup' && (

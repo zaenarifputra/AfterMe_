@@ -12,7 +12,7 @@ interface AppContextType {
   locale: Locale;
   setLocale: (l: Locale) => void;
   loginUser: (email: string, password: string) => Promise<{ error?: string }>;
-  signupUser: (name: string, email: string, password: string) => Promise<{ error?: string; needsEmailConfirmation?: boolean }>;
+  signupUser: (name: string, email: string, password: string) => Promise<{ error?: string; needsEmailConfirmation?: boolean; emailSendFailed?: boolean }>;
   resendEmailConfirmation: (email: string) => Promise<{ error?: string }>;
   signInWithGoogle: () => Promise<{ error?: string }>;
   addBusiness: (business: Omit<Business, 'services' | 'currentNumber' | 'totalWaiting' | 'avgWaitTimePerPerson'>) => Promise<void>;
@@ -146,6 +146,9 @@ function normalizeAuthError(message?: string) {
   const rawMessage = message || 'Network error. Please try again.';
   if (isEmailNotConfirmedError(rawMessage)) {
     return 'Email belum dikonfirmasi. Buka email konfirmasi dari AfterMe/Supabase, atau kirim ulang tautannya.';
+  }
+  if (/error sending confirmation email|unable to send.*email|email.*failed/i.test(rawMessage)) {
+    return 'Akun Anda sudah dibuat, tetapi email konfirmasi gagal dikirim. Silakan masuk dan klik "Kirim ulang email konfirmasi" di halaman login.';
   }
   if (/rate limit|too many requests|only request this after|over.*limit/i.test(rawMessage)) {
     return 'Terlalu banyak percobaan email dalam waktu singkat. Tunggu beberapa menit, lalu coba kirim ulang email konfirmasi.';
@@ -363,7 +366,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  const signupUser = async (name: string, email: string, password: string): Promise<{ error?: string; needsEmailConfirmation?: boolean }> => {
+  const signupUser = async (name: string, email: string, password: string): Promise<{ error?: string; needsEmailConfirmation?: boolean; emailSendFailed?: boolean }> => {
     try {
       const normalizedEmail = email.toLowerCase();
       const { data, error } = await withTimeout(
@@ -380,7 +383,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
         }),
         'Pendaftaran terlalu lama. Periksa koneksi atau coba lagi.'
       );
-      if (error) return { error: normalizeAuthError(error.message) };
+      // If error but user was still created, treat as success (email send failure is non-critical)
+      if (error) {
+        const maybeUser = (data as any)?.user;
+        if (maybeUser && maybeUser.identities && maybeUser.identities.length > 0) {
+          // User created but confirmation email failed to send
+          return { needsEmailConfirmation: true, emailSendFailed: true };
+        }
+        return { error: normalizeAuthError(error.message) };
+      }
       if (data.user?.identities && data.user.identities.length === 0) {
         return { error: 'Email ini sudah terdaftar. Silakan masuk dengan email tersebut atau gunakan login Google.' };
       }

@@ -2,11 +2,10 @@
   "name": "react-example",
   "private": true,
   "version": "0.0.0",
-  "type": "module",
   "scripts": {
     "dev": "tsx server.ts",
     "build": "vite build && npm run build:server",
-    "build:server": "esbuild server.ts --bundle --platform=node --target=node20 --format=esm --external:dotenv --external:vite --external:ws --external:express --external:@supabase/supabase-js --external:@google/genai --outfile=app.js",
+    "build:server": "esbuild server.ts --bundle --platform=node --target=node20 --format=cjs --external:dotenv --external:vite --external:ws --external:express --external:@supabase/supabase-js --external:@google/genai --outfile=app.js",
     "start": "node app.js",
     "start:windows": "set NODE_ENV=production&& node app.js",
     "preview": "vite preview",
