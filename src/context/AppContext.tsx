@@ -39,6 +39,7 @@ interface AppContextType {
   bookAppointment: (businessId: string, serviceIds: string[], date: string, time: string, serviceNotes?: Record<string, string>) => Promise<void>;
   cancelQueue: (queueId: string) => Promise<void>;
   callNext: (businessId: string) => Promise<void>;
+  callSpecificQueue: (businessId: string, queueId: string) => Promise<void>;
   reorderQueues: (businessId: string, queueIds: string[]) => Promise<void>;
   updateQueueNumber: (queueId: string, newNumber: number) => Promise<void>;
   updateNotificationSettings: (businessId: string, settings: Partial<Business['notificationSettings']>) => Promise<void>;
@@ -709,6 +710,21 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
   };
 
+  const callSpecificQueue = async (businessId: string, queueId: string) => {
+    try {
+      const res = await fetch('/api/owner/call-specific', {
+        method: 'POST',
+        headers: await getAuthHeaders(),
+        body: JSON.stringify({ businessId, queueId })
+      });
+      if (res.ok) {
+        await refreshData();
+      }
+    } catch (error) {
+      console.error('Call specific queue failed', error);
+    }
+  };
+
   const reorderQueues = async (businessId: string, queueIds: string[]) => {
     try {
       const res = await fetch('/api/owner/queues/reorder', {
@@ -973,6 +989,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       bookAppointment,
       cancelQueue,
       callNext,
+      callSpecificQueue,
       reorderQueues,
       updateQueueNumber,
       updateNotificationSettings,

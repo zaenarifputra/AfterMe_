@@ -1,0 +1,5 @@
+- **Supabase**: Used for Auth, Postgres DB, and Realtime subscriptions.
+- **Google GenAI**: Integrated for AI-powered business auto-replies and owner tools.
+- **Midtrans**: Payment gateway integration for SaaS subscription billing (Growth/Pro plans).
+- **Tailwind CSS v4**: Used with the new `@tailwindcss/vite` plugin.
+- **Motion**: Used for complex UI animations (e.g., splash screen, page transitions).

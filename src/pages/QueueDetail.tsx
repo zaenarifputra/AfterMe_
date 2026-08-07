@@ -122,12 +122,12 @@ export function QueueDetail({ queue, onBack, onChat }: QueueDetailProps) {
       </button>
 
       {/* Main Container Card matching Mockup */}
-      <div className="bg-white dark:bg-[#1E1F20] rounded-[32px] border border-gray-100 dark:border-[#444746] shadow-xl p-8 relative flex flex-col gap-8">
+      <div className="bg-white dark:bg-[#1E1F20] rounded-[24px] sm:rounded-[32px] border border-gray-100 dark:border-[#444746] shadow-xl p-5 sm:p-8 relative flex flex-col gap-6 sm:gap-8">
         
         {/* Header Section */}
         <div className="flex items-start justify-between gap-4">
           <div>
-            <h2 className="text-[28px] font-black text-slate-900 dark:text-white leading-tight">
+            <h2 className="text-[22px] sm:text-[28px] font-black text-slate-900 dark:text-white leading-tight">
               {bizName}
             </h2>
             <p className="text-[13px] text-slate-400 dark:text-[#C4C7C5] font-semibold mt-1">
@@ -163,7 +163,7 @@ export function QueueDetail({ queue, onBack, onChat }: QueueDetailProps) {
             <span className="text-[10px] font-bold text-slate-400 dark:text-[#C4C7C5] uppercase tracking-widest mb-1">
               {tr('queue.yourNumber')}
             </span>
-            <span className="text-[64px] font-black text-blue-600 dark:text-[#A8C7FA] leading-none mb-3">
+            <span className="text-[48px] sm:text-[64px] font-black text-blue-600 dark:text-[#A8C7FA] leading-none mb-3">
               {ticketStr}
             </span>
             <span className={cn(

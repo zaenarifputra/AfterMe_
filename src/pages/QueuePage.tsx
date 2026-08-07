@@ -31,16 +31,16 @@ export function QueuePage({ onExplore, onSelectQueue }: QueuePageProps) {
 
   return (
     <div className="w-full max-w-[1000px] mx-auto pb-12 text-black dark:text-[#E3E3E3]">
-      <h1 className="text-[32px] font-bold tracking-tight mb-6">{tr('queue.title')}</h1>
+      <h1 className="text-[24px] sm:text-[32px] font-bold tracking-tight mb-4 sm:mb-6">{tr('queue.title')}</h1>
       
       {/* Tabs */}
-      <div className="inline-flex bg-gray-50 dark:bg-[#131314] p-1 rounded-2xl mb-8 border border-transparent dark:border-[#444746]">
+      <div className="inline-flex bg-gray-50 dark:bg-[#131314] p-1 rounded-2xl mb-6 sm:mb-8 border border-transparent dark:border-[#444746]">
         {(['Active', 'Upcoming', 'Completed'] as const).map(tab => (
           <button
             key={tab}
             onClick={() => setActiveTab(tab)}
             className={cn(
-              "px-6 py-2 rounded-xl text-sm font-bold transition-all cursor-pointer",
+              "px-3 sm:px-6 py-2 rounded-xl text-[13px] sm:text-sm font-bold transition-all cursor-pointer",
               activeTab === tab 
                 ? "bg-white dark:bg-[#1E1F20] text-black dark:text-white shadow-sm border border-transparent dark:border-[#444746]" 
                 : "text-gray-500 dark:text-[#C4C7C5] hover:text-gray-900 dark:hover:text-white"

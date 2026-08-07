@@ -1,0 +1,6 @@
+- **Frontend**: React 19 SPA built with Vite, using TypeScript and Tailwind CSS v4. State management relies on a central `AppContext` for auth, data fetching, and global state.
+- **Backend**: Hybrid architecture using a single-file Express.js server (`server.ts`) bundled with esbuild for production. It serves the static frontend and exposes a REST API.
+- **Data & Auth**: Supabase is used for PostgreSQL database, authentication (PKCE flow), and real-time subscriptions (Postgres changes broadcast via SSE).
+- **Real-time**: Server-Sent Events (SSE) are used to push database changes from the backend to the frontend, supplemented by Supabase's native realtime client for specific channels.
+- **Multi-tenancy**: Implemented via subdomain routing logic in `App.tsx` (`getTenantSlugFromLocation`) and slug-based business lookups in the backend.
+- **AI Integration**: Google GenAI SDK is integrated in the backend for automated business responses and AI studio features.

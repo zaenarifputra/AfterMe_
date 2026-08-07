@@ -63,6 +63,7 @@ export function OwnerDashboard({ onExit }: { onExit?: () => void }) {
     messages,
     refreshData,
     callNext,
+    callSpecificQueue,
     reorderQueues,
     updateQueueNumber,
     updateNotificationSettings,
@@ -277,6 +278,17 @@ export function OwnerDashboard({ onExit }: { onExit?: () => void }) {
     setIsProcessing(true);
     try {
       await callNext(biz.id);
+      await fetchQueues();
+    } finally {
+      setIsProcessing(false);
+    }
+  };
+
+  const handleCallSpecific = async (queueId: string) => {
+    if (!biz || isProcessing) return;
+    setIsProcessing(true);
+    try {
+      await callSpecificQueue(biz.id, queueId);
       await fetchQueues();
     } finally {
       setIsProcessing(false);
@@ -646,6 +658,8 @@ export function OwnerDashboard({ onExit }: { onExit?: () => void }) {
                 handleUpdateNumber={handleUpdateNumber}
                 setChatWith={setChatWith}
                 handleCompleteQueue={handleCompleteQueue}
+                handleCallSpecific={handleCallSpecific}
+                isProcessing={isProcessing}
                 walkinName={walkinName}
                 setWalkinName={setWalkinName}
                 walkinServices={walkinServices}

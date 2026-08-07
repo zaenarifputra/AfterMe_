@@ -63,9 +63,6 @@ export function OwnerOverview({
                 <h3 className="text-3xl font-black text-slate-950 dark:text-white">
                   {bizQueues.length + historyQueues.length}
                 </h3>
-                <span className="text-xs font-bold text-emerald-500 dark:text-emerald-400 ml-1">
-                  +12%
-                </span>
               </div>
             </div>
             <div className="w-10 h-10 bg-emerald-500/10 text-emerald-600 dark:bg-emerald-500/20 dark:text-emerald-400 rounded-2xl flex items-center justify-center shrink-0 transition-transform group-hover:scale-110">
@@ -73,7 +70,7 @@ export function OwnerOverview({
             </div>
           </div>
           <p className="text-[10px] text-slate-400 dark:text-[#9AA0A6] font-semibold mt-2.5">
-            {locale === 'id' ? 'vs minggu lalu' : 'vs last week'}
+            {locale === 'id' ? 'total hari ini' : 'total today'}
           </p>
         </Card>
 

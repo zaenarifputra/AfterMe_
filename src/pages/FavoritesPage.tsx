@@ -18,7 +18,7 @@ export function FavoritesPage({ onSelectBusiness, onBack }: FavoritesPageProps) 
 
   return (
     <div className="w-full max-w-[1200px] mx-auto pb-12 text-black dark:text-[#E3E3E3]">
-      <h1 className="text-[32px] font-bold tracking-tight mb-8">{tr('favorites.title')}</h1>
+      <h1 className="text-[24px] sm:text-[32px] font-bold tracking-tight mb-6 sm:mb-8">{tr('favorites.title')}</h1>
 
       {favoritedBusinesses.length > 0 ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">

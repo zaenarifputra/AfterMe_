@@ -18,6 +18,8 @@ interface OwnerQueueProps {
   handleUpdateNumber: (qId: string, current: number) => Promise<void>;
   setChatWith: (chat: { userId: string; userName: string } | null) => void;
   handleCompleteQueue: (qId: string) => Promise<void>;
+  handleCallSpecific: (qId: string) => Promise<void>;
+  isProcessing: boolean;
   walkinName: string;
   setWalkinName: (v: string) => void;
   walkinServices: string[];
@@ -41,6 +43,8 @@ export function OwnerQueue({
   handleUpdateNumber,
   setChatWith,
   handleCompleteQueue,
+  handleCallSpecific,
+  isProcessing,
   walkinName,
   setWalkinName,
   walkinServices,
@@ -171,9 +175,14 @@ export function OwnerQueue({
                             {locale === 'id' ? 'Selesai' : 'Complete'}
                           </button>
                         ) : (
-                          <div className="w-10 h-10 bg-slate-100 dark:bg-[#282A2C] border border-slate-200/30 dark:border-[#303134] rounded-full flex items-center justify-center text-slate-400 dark:text-slate-600 opacity-40 cursor-not-allowed">
+                          <button
+                            onClick={() => handleCallSpecific(q.id)}
+                            disabled={isProcessing || isOngoing}
+                            className="w-10 h-10 bg-blue-500 hover:bg-blue-600 dark:bg-[#A8C7FA] dark:hover:bg-[#8AB4F8] border border-blue-400/30 dark:border-[#A8C7FA]/30 rounded-full flex items-center justify-center text-white dark:text-slate-900 shadow-md shadow-blue-500/10 transition-all active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed"
+                            title={locale === 'id' ? 'Panggil antrean ini' : 'Call this queue'}
+                          >
                             <Play size={14} fill="currentColor" />
-                          </div>
+                          </button>
                         )}
                       </div>
                     </Card>
@@ -262,7 +271,7 @@ export function OwnerQueue({
                           : "text-slate-700 dark:text-[#C4C7C5] hover:bg-slate-200/50 dark:hover:bg-[#282A2C]"
                       )}
                     >
-                      <span className="truncate">{s.name} (${s.price})</span>
+                      <span className="truncate">{s.name} ({s.price === 0 ? 'Gratis' : `Rp${s.price.toLocaleString('id-ID')}`})</span>
                       {isSelected && <Check size={14} className="shrink-0 ml-2" />}
                     </button>
                   );

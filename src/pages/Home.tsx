@@ -34,10 +34,10 @@ export function Home({ onSelectBusiness }: HomeProps) {
   });
 
   return (
-    <div className="space-y-12 pb-12 w-full flex flex-col items-center">
+    <div className="space-y-8 sm:space-y-12 pb-8 sm:pb-12 w-full flex flex-col items-center">
       {/* Hero Section */}
-      <div className="text-center max-w-2xl mx-auto pt-8">
-        <h1 className="text-[48px] sm:text-[56px] font-bold tracking-tight leading-[1.1] text-black dark:text-[#E3E3E3] mb-4">
+      <div className="text-center max-w-2xl mx-auto pt-4 sm:pt-8">
+        <h1 className="text-[32px] sm:text-[48px] md:text-[56px] font-bold tracking-tight leading-[1.1] text-black dark:text-[#E3E3E3] mb-3 sm:mb-4">
           {locale === 'id' ? (
             <>Lewati antrean.<br />Tiba tepat waktu.</>
           ) : (

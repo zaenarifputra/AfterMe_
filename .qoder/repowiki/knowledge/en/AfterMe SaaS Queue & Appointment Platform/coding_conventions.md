@@ -1,0 +1,4 @@
+- Centralized API calls use a shared `getAuthHeaders` helper from `src/lib/authHeaders.ts` to attach Bearer tokens from Supabase sessions.
+- Database rows are mapped to frontend types using dedicated `map*` functions (e.g., `mapBusiness`, `mapQueue`) in `server.ts` to ensure consistent data shapes.
+- Environment variables are accessed via `process.env` in the backend and `import.meta.env` in the frontend, with runtime checks for critical keys like Supabase URLs.
+- Async operations involving Supabase or external APIs are often wrapped in a `withTimeout` utility to prevent hanging requests.

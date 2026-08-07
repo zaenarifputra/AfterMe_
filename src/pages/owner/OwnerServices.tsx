@@ -49,7 +49,7 @@ export function OwnerServices({
 }: OwnerServicesProps) {
   return (
     <div className="space-y-6 animate-in fade-in-50 duration-300">
-      <div className="flex justify-between items-center px-1 border-b border-slate-100 dark:border-[#303134] pb-4">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 px-1 border-b border-slate-100 dark:border-[#303134] pb-4">
         <div>
           <h3 className="text-xl font-extrabold tracking-tight text-slate-950 dark:text-white">
             {locale === 'id' ? 'Kelola Daftar Layanan' : 'Manage Services'}
@@ -68,7 +68,7 @@ export function OwnerServices({
             setServiceInstructions('');
             setIsAddingService(true);
           }}
-          className="h-11 px-4 text-xs font-black bg-blue-500 hover:bg-blue-600 text-white dark:bg-[#A8C7FA] dark:text-slate-900 dark:hover:bg-[#8AB4F8] rounded-2xl flex items-center gap-1.5 transition-all active:scale-[0.98] shadow-md shadow-blue-500/5"
+          className="h-11 px-4 text-xs font-black bg-blue-500 hover:bg-blue-600 text-white dark:bg-[#A8C7FA] dark:text-slate-900 dark:hover:bg-[#8AB4F8] rounded-2xl flex items-center gap-1.5 transition-all active:scale-[0.98] shadow-md shadow-blue-500/5 w-full sm:w-auto"
         >
           <Plus size={16} />
           <span>{locale === 'id' ? 'Tambah Layanan' : 'Add Service'}</span>
@@ -101,11 +101,11 @@ export function OwnerServices({
                 />
               </div>
               <div className="space-y-1">
-                <label className="text-[10px] font-black text-slate-400 dark:text-[#C4C7C5] uppercase tracking-wider">{locale === 'id' ? 'HARGA ($)' : 'PRICE ($)'}</label>
+                <label className="text-[10px] font-black text-slate-400 dark:text-[#C4C7C5] uppercase tracking-wider">{locale === 'id' ? 'HARGA (Rp)' : 'PRICE (Rp)'}</label>
                 <input
-                  type="number" required min="0" step="0.01"
+                  type="number" required min="0" step="1000"
                   value={servicePrice} onChange={e => setServicePrice(e.target.value)}
-                  placeholder="e.g. 35"
+                  placeholder="e.g. 10000"
                   className="w-full h-11 px-4 bg-slate-50 dark:bg-[#131314]/80 border border-slate-200 dark:border-[#303134] rounded-2xl outline-none text-[14px] font-semibold text-slate-950 dark:text-white focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all"
                 />
               </div>
@@ -167,7 +167,7 @@ export function OwnerServices({
               <div>
                 <div className="flex justify-between items-start gap-2 mb-1">
                   <h4 className="font-extrabold text-[16px] text-slate-950 dark:text-white truncate">{s.name}</h4>
-                  <span className="text-md font-black text-emerald-600 dark:text-[#A8C7FA] shrink-0">${s.price}</span>
+                  <span className="text-md font-black text-emerald-600 dark:text-[#A8C7FA] shrink-0">{s.price === 0 ? 'Gratis' : `Rp${s.price.toLocaleString('id-ID')}`}</span>
                 </div>
                 
                 <div className="flex items-center gap-4 mt-2">

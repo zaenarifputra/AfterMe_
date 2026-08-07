@@ -4,7 +4,7 @@ import {
   ArrowRight, Clock, Users, CheckCircle2, Store, Activity, 
   Smartphone, Calculator, Play, Plus, ChevronDown, Volume2,
   Coffee, Dumbbell, Sprout, Utensils, Globe,
-  Instagram, MessageCircle
+  Instagram, MessageCircle, Menu, X
 } from 'lucide-react';
 import { useI18n } from '../lib/useI18n';
 import { useApp } from '../context/AppContext';
@@ -19,6 +19,7 @@ interface LandingPageProps {
 export function LandingPage({ onLogin, onBack, onSetView }: LandingPageProps) {
   const { locale } = useI18n();
   const { user, setLocale } = useApp();
+  const [mobileLandingMenuOpen, setMobileLandingMenuOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<'fitur' | 'roi' | 'harga' | 'sandbox'>('fitur');
   const businessPlans = getBusinessPlans(locale);
 
@@ -180,16 +181,17 @@ export function LandingPage({ onLogin, onBack, onSetView }: LandingPageProps) {
       {/* Sticky Marketing Header (Only for logged-out/guest users) */}
       {!onBack && (
         <header className="fixed top-0 left-0 right-0 w-full bg-white/80 dark:bg-[#131314]/80 backdrop-blur-md z-50 border-b border-gray-200/60 dark:border-[#444746] transition-colors duration-300">
-          <div className="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 h-14 sm:h-16 flex items-center justify-between">
             <div 
-              className="flex items-center gap-1.5 cursor-pointer text-slate-900 dark:text-white select-none"
+              className="flex items-center gap-1.5 cursor-pointer text-slate-900 dark:text-white select-none shrink-0"
               onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
             >
-              <span className="font-black text-[20px] tracking-tight">AfterMe</span>
+              <span className="font-black text-[18px] sm:text-[20px] tracking-tight">AfterMe</span>
               <span className="w-2 h-2 rounded-full bg-gradient-to-tr from-blue-600 to-indigo-500 shadow-[0_0_8px_rgba(59,130,246,0.5)] self-end mb-1.5" />
             </div>
             
-            <div className="flex items-center gap-4">
+            {/* Desktop actions */}
+            <div className="hidden sm:flex items-center gap-4">
               {user ? (
                 <>
                   <span className="text-sm font-semibold text-gray-600 dark:text-gray-300">
@@ -219,12 +221,54 @@ export function LandingPage({ onLogin, onBack, onSetView }: LandingPageProps) {
                 </>
               )}
             </div>
+
+            {/* Mobile hamburger */}
+            <button
+              onClick={() => setMobileLandingMenuOpen(!mobileLandingMenuOpen)}
+              className="sm:hidden w-9 h-9 rounded-full bg-gray-100 dark:bg-[#1E1F20] flex items-center justify-center"
+            >
+              {mobileLandingMenuOpen ? <X size={18} className="text-gray-600 dark:text-[#C4C7C5]" /> : <Menu size={18} className="text-gray-600 dark:text-[#C4C7C5]" />}
+            </button>
           </div>
+
+          {/* Mobile dropdown menu */}
+          {mobileLandingMenuOpen && (
+            <div className="sm:hidden bg-white dark:bg-[#131314] border-t border-gray-100 dark:border-[#444746] px-4 py-3 space-y-2">
+              {user ? (
+                <>
+                  <p className="text-sm font-semibold text-gray-600 dark:text-gray-300 px-2 py-1">
+                    {locale === 'id' ? `Halo, ${user.name}` : `Hello, ${user.name}`}
+                  </p>
+                  <button 
+                    onClick={() => { setMobileLandingMenuOpen(false); handleOpenStoreFlow(); }}
+                    className="w-full text-sm font-bold bg-black dark:bg-white text-white dark:text-black px-5 py-2.5 rounded-full hover:bg-gray-800 dark:hover:bg-gray-100 transition-colors shadow-sm cursor-pointer"
+                  >
+                    {locale === 'id' ? 'Buka Aplikasi' : 'Open App'}
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button 
+                    onClick={() => { setMobileLandingMenuOpen(false); onLogin(); }}
+                    className="w-full text-left text-sm font-semibold text-gray-600 dark:text-[#C4C7C5] hover:text-black dark:hover:text-white px-2 py-2 transition-colors cursor-pointer"
+                  >
+                    Login
+                  </button>
+                  <button 
+                    onClick={() => { setMobileLandingMenuOpen(false); handleGetStarted(); }}
+                    className="w-full text-sm font-bold bg-black dark:bg-white text-white dark:text-black px-5 py-2.5 rounded-full hover:bg-gray-800 dark:hover:bg-gray-100 transition-colors shadow-sm cursor-pointer"
+                  >
+                    {locale === 'id' ? 'Mulai Sekarang' : 'Get Started'}
+                  </button>
+                </>
+              )}
+            </div>
+          )}
         </header>
       )}
 
       {/* Hero Section */}
-      <section className="relative pt-32 pb-24 px-6 overflow-hidden">
+      <section className="relative pt-24 sm:pt-32 pb-16 sm:pb-24 px-4 sm:px-6 overflow-hidden">
         {/* Dotted Grid Background & Radial Glow */}
         <div className="absolute inset-0 pointer-events-none z-0">
           {/* Subtle dotted mesh grid pattern covering the entire background */}
@@ -253,7 +297,7 @@ export function LandingPage({ onLogin, onBack, onSetView }: LandingPageProps) {
             </div>
 
             {/* Title */}
-            <h1 className="text-[52px] sm:text-[76px] font-black tracking-tight leading-[1.08] text-slate-900 dark:text-white">
+            <h1 className="text-[36px] sm:text-[52px] md:text-[76px] font-black tracking-tight leading-[1.08] text-slate-900 dark:text-white">
               {locale === 'id' ? (
                 <>
                   Lewati antrean. <br />
@@ -326,8 +370,8 @@ export function LandingPage({ onLogin, onBack, onSetView }: LandingPageProps) {
       </section>
 
       {/* Navigation Tabs */}
-      <section className="px-6 mb-12">
-        <div className="max-w-4xl mx-auto border-b border-gray-200 dark:border-[#444746] flex flex-wrap justify-center sm:justify-start gap-8">
+      <section className="px-4 sm:px-6 mb-8 sm:mb-12">
+        <div className="max-w-4xl mx-auto border-b border-gray-200 dark:border-[#444746] flex overflow-x-auto no-scrollbar justify-center sm:justify-start gap-4 sm:gap-8">
           {[
             { id: 'fitur', label: locale === 'id' ? 'Fitur AfterMe' : 'AfterMe Features' },
             { id: 'roi', label: locale === 'id' ? 'Simulasi ROI' : 'ROI Simulation' },
@@ -337,7 +381,7 @@ export function LandingPage({ onLogin, onBack, onSetView }: LandingPageProps) {
             <button
               key={tab.id}
               onClick={() => setActiveTab(tab.id as any)}
-              className={`pb-4 text-[15px] font-bold transition-all relative ${
+              className={`pb-3 sm:pb-4 text-[13px] sm:text-[15px] font-bold transition-all relative whitespace-nowrap shrink-0 ${
                 activeTab === tab.id 
                   ? 'text-blue-600 dark:text-blue-400' 
                   : 'text-gray-500 dark:text-[#C4C7C5] hover:text-black dark:hover:text-white'
@@ -353,7 +397,7 @@ export function LandingPage({ onLogin, onBack, onSetView }: LandingPageProps) {
       </section>
 
       {/* Tab Panel Contents */}
-      <section className="px-6 pb-24 max-w-5xl mx-auto">
+      <section className="px-4 sm:px-6 pb-16 sm:pb-24 max-w-5xl mx-auto">
         <AnimatePresence mode="wait">
           
           {/* TAB 1: FITUR TOKO */}
@@ -384,7 +428,7 @@ export function LandingPage({ onLogin, onBack, onSetView }: LandingPageProps) {
               </div>
 
               {/* Feature Cards Grid */}
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6 md:gap-8">
                 {/* Card 1: Virtual Counter */}
                 <div className="bg-white/60 dark:bg-[#1E1F20]/60 backdrop-blur-xl border border-slate-200/80 dark:border-slate-800/80 rounded-[32px] p-8 shadow-[0_8px_30px_rgba(0,0,0,0.02)] dark:shadow-[0_8px_30px_rgba(0,0,0,0.2)] hover:shadow-2xl hover:border-blue-500/40 dark:hover:border-blue-400/40 hover:-translate-y-1.5 transition-all duration-300 flex flex-col justify-between group cursor-pointer">
                   <div>
@@ -468,7 +512,7 @@ export function LandingPage({ onLogin, onBack, onSetView }: LandingPageProps) {
               </div>
 
               {/* Registration Form */}
-              <div className="max-w-2xl mx-auto bg-white dark:bg-[#1E1F20] rounded-[32px] p-8 sm:p-12 shadow-[0_20px_40px_-15px_rgba(0,0,0,0.08)] border border-gray-200/60 dark:border-[#444746]">
+              <div className="max-w-2xl mx-auto bg-white dark:bg-[#1E1F20] rounded-[24px] sm:rounded-[32px] p-5 sm:p-8 md:p-12 shadow-[0_20px_40px_-15px_rgba(0,0,0,0.08)] border border-gray-200/60 dark:border-[#444746]">
                 <div className="text-center mb-8">
                   <h2 className="text-[28px] font-black tracking-tight text-black dark:text-white">
                     {locale === 'id' ? 'Daftarkan Toko Anda di AfterMe' : 'Register Your Store on AfterMe'}
@@ -893,7 +937,7 @@ export function LandingPage({ onLogin, onBack, onSetView }: LandingPageProps) {
                 </p>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-8 items-stretch pt-4">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-6 md:gap-8 items-stretch pt-4">
                 {businessPlans.map((plan) => (
                   <div
                     key={plan.id}

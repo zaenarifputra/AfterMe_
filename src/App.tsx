@@ -21,6 +21,7 @@ import { LandingPage } from './pages/LandingPage';
 import { AppView, Business, QueueItem } from './types';
 import { motion, AnimatePresence } from 'motion/react';
 
+
 function getTenantSlugFromLocation() {
   const host = window.location.hostname.toLowerCase();
   const pathMatch = window.location.pathname.match(/^\/t\/([a-z0-9-]+)/i);
@@ -124,15 +125,40 @@ class ErrorBoundary extends React.Component<
 }
 
 function AppContent() {
-  const { user, loading, businesses } = useApp();
+  const { user, loading, businesses, locale } = useApp();
   const [hasShownSplash, setHasShownSplash] = useState(false);
   const [showLogin, setShowLogin] = useState(false);
-  const [view, setView] = useState<AppView>('saas');
-  const [selectedBusiness, setSelectedBusiness] = useState<Business | null>(null);
+  const [view, setViewRaw] = useState<AppView>(() => {
+    // Restore view from sessionStorage on page load
+    const saved = sessionStorage.getItem('afterme_view') as AppView | null;
+    const validViews: AppView[] = ['home', 'facilities', 'queue', 'search', 'messages', 'history', 'favorites', 'profile', 'owner', 'saas', 'detail'];
+    if (saved && validViews.includes(saved)) return saved;
+    return 'saas';
+  });
+  const [selectedBusiness, setSelectedBusinessRaw] = useState<Business | null>(null);
   const [selectedQueue, setSelectedQueue] = useState<QueueItem | null>(null);
   const [activeChatId, setActiveChatId] = useState<string | null>(null);
   const [tenantSlug] = useState(() => getTenantSlugFromLocation());
   const isTenantStorefront = Boolean(tenantSlug);
+
+  // Capture initial view once on mount so splash effect doesn't re-read stale sessionStorage
+  const [initialView] = useState<AppView>(() => view);
+
+  // Persist view to sessionStorage so it survives refresh
+  const setView = (v: AppView) => {
+    setViewRaw(v);
+    sessionStorage.setItem('afterme_view', v);
+  };
+
+  // Persist selectedBusiness and restore on refresh
+  const setSelectedBusiness = (biz: Business | null) => {
+    setSelectedBusinessRaw(biz);
+    if (biz) {
+      sessionStorage.setItem('afterme_business_id', biz.id);
+    } else {
+      sessionStorage.removeItem('afterme_business_id');
+    }
+  };
 
   const handleSetView = (newView: AppView) => {
     const protectedViews: AppView[] = ['queue', 'messages', 'history', 'favorites', 'profile', 'owner'];
@@ -145,6 +171,16 @@ function AppContent() {
     setSelectedQueue(null);
   };
 
+  // Restore selectedBusiness from sessionStorage when businesses load
+  useEffect(() => {
+    if (businesses.length === 0 || selectedBusiness) return;
+    const savedBizId = sessionStorage.getItem('afterme_business_id');
+    if (savedBizId) {
+      const biz = businesses.find(b => b.id === savedBizId);
+      if (biz) setSelectedBusinessRaw(biz);
+    }
+  }, [businesses]);
+
   useEffect(() => {
     if (user) {
       setShowLogin(false);
@@ -153,7 +189,11 @@ function AppContent() {
 
     setShowLogin(false);
     setHasShownSplash(false);
-    if (!isTenantStorefront) setSelectedBusiness(null);
+    if (!isTenantStorefront) {
+      setSelectedBusiness(null);
+      sessionStorage.removeItem('afterme_view');
+      sessionStorage.removeItem('afterme_business_id');
+    }
     setSelectedQueue(null);
     setActiveChatId(null);
     if (!isTenantStorefront) setView('saas');
@@ -196,14 +236,21 @@ function AppContent() {
       const splashShown = sessionStorage.getItem('splashShown');
       if (splashShown === 'true') {
         setHasShownSplash(true);
-        setView('saas');
+        // Restore the initial view from first render, not from sessionStorage
+        // (sessionStorage may have been overwritten by setView calls)
+        const restoreView = initialView !== 'saas' ? initialView : 'home';
+        setViewRaw(restoreView);
+        sessionStorage.setItem('afterme_view', restoreView);
         return;
       }
       
       const timer = setTimeout(() => {
         setHasShownSplash(true);
         sessionStorage.setItem('splashShown', 'true');
-        setView('saas');
+        // Use the initial captured view, not sessionStorage
+        const restoreView = initialView !== 'saas' ? initialView : 'home';
+        setViewRaw(restoreView);
+        sessionStorage.setItem('afterme_view', restoreView);
       }, 6000); // 6s timeout
       return () => clearTimeout(timer);
     }
@@ -313,7 +360,13 @@ function AppContent() {
         <BusinessDetail 
           business={selectedBusiness} 
           showBack={!isTenantStorefront}
-          onBack={() => setSelectedBusiness(null)}
+          onBack={() => {
+            setSelectedBusiness(null);
+            // If current view is landing page, go to home instead
+            if (view === 'saas' && user) {
+              setView('home');
+            }
+          }}
           onJoined={() => {
             if (!user) {
               setShowLogin(true);
@@ -386,25 +439,7 @@ function AppContent() {
           </AnimatePresence>
           </div>
         </div>
-        
-        {/* Mobile Navigation - Only show on very small screens if needed, otherwise use a hamburger. For now, since we hid sidebar on mobile, let's keep a mobile nav */}
-        {!selectedBusiness && !isTenantStorefront && (
-          <div className="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-[#1E1F20] dark:bg-[#131314] border-t border-[#444746] pb-[env(safe-area-inset-bottom,8px)] pt-2 flex justify-around">
-            {[
-              { id: 'home', icon: '🏠' },
-              { id: 'queue', icon: '📋' },
-              { id: 'search', icon: '🔍' },
-              { id: 'messages', icon: '💬' },
-              { id: 'profile', icon: '👤' },
-            ].map((item) => (
-               <button key={item.id} onClick={() => handleSetView(item.id as AppView)} className="p-2 text-xl">
-                 <span className={view === item.id ? "opacity-100" : "opacity-50 grayscale"}>{item.icon}</span>
-               </button>
-            ))}
-          </div>
-        )}
 
-        {/* Exit navigation is fully integrated in TopNav and bottom navigation */}
       </div>
     </div>
   );

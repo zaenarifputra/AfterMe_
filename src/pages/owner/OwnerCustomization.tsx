@@ -177,79 +177,53 @@ export function OwnerCustomization({
                 </div>
               </div>
 
-              <div className="rounded-2xl border border-blue-100/80 bg-blue-50/20 p-4 dark:border-[#A8C7FA]/15 dark:bg-[#A8C7FA]/5 space-y-3">
-                <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+              <div className="rounded-2xl border border-slate-200/80 bg-slate-50/30 p-4 dark:border-[#303134]/60 dark:bg-[#1E1F20]/30 space-y-3 relative overflow-hidden">
+                {/* Coming Soon Overlay */}
+                <div className="absolute inset-0 bg-white/60 dark:bg-[#1E1F20]/60 backdrop-blur-[2px] z-10 flex items-center justify-center">
+                  <div className="text-center">
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/10 border border-amber-500/20 px-4 py-1.5 text-[11px] font-black text-amber-600 dark:text-amber-400">
+                      <Clock size={13} />
+                      {locale === 'id' ? 'Segera Hadir' : 'Coming Soon'}
+                    </span>
+                    <p className="mt-2 text-[11px] font-semibold text-slate-400 dark:text-[#C4C7C5] max-w-[220px]">
+                      {locale === 'id'
+                        ? 'Fitur custom domain/subdomain sedang dalam pengembangan.'
+                        : 'Custom domain/subdomain feature is under development.'}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between opacity-40">
                   <div>
-                    <p className="text-[10px] font-black uppercase tracking-widest text-blue-600 dark:text-[#A8C7FA] flex items-center gap-1.5">
+                    <p className="text-[10px] font-black uppercase tracking-widest text-slate-400 dark:text-slate-500 flex items-center gap-1.5">
                       <Link2 size={13} />
                       {locale === 'id' ? 'Link Toko Publik' : 'Public Store Link'}
                     </p>
-                    <p className="mt-1 text-[12px] font-semibold text-slate-500 dark:text-[#C4C7C5]">
+                    <p className="mt-1 text-[12px] font-semibold text-slate-400 dark:text-slate-500">
                       {locale === 'id'
                         ? 'Pelanggan bisa membuka halaman toko langsung dari subdomain ini.'
                         : 'Customers can open this store directly from this subdomain.'}
                     </p>
                   </div>
-                  <span className={cn(
-                    "w-fit rounded-full px-3 py-1 text-[10px] font-black",
-                    activePlanId === 'starter'
-                      ? "bg-white text-blue-600 dark:bg-[#131314] dark:text-[#A8C7FA]"
-                      : "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
-                  )}>
-                    {`${slugChangeCount}/${slugChangeLimit} ${locale === 'id' ? 'edit link' : 'link edits'}`}
-                  </span>
                 </div>
-
-                <div className="grid grid-cols-1 gap-3 md:grid-cols-[1fr_auto] md:items-end">
+                <div className="opacity-40">
                   <div className="space-y-1">
-                    <label className="text-[10px] font-black text-slate-400 dark:text-[#C4C7C5] uppercase tracking-widest">
+                    <label className="text-[10px] font-black text-slate-400 dark:text-slate-500 uppercase tracking-widest">
                       {locale === 'id' ? 'SLUG / SUBDOMAIN' : 'SLUG / SUBDOMAIN'}
                     </label>
-                    <div className="flex items-center rounded-2xl border border-slate-200 bg-white dark:border-[#303134] dark:bg-[#131314]/80 overflow-hidden focus-within:ring-2 focus-within:ring-blue-500/20 focus-within:border-blue-500">
+                    <div className="flex items-center rounded-2xl border border-slate-200 bg-slate-100 dark:border-[#303134] dark:bg-[#131314]/50 overflow-hidden">
                       <input
                         type="text"
                         value={shopSlug}
-                        onChange={e => setShopSlug(normalizeSlugInput(e.target.value))}
+                        disabled
                         placeholder="nama-toko"
-                        className="min-w-0 flex-1 h-11 px-4 bg-transparent outline-none text-[14px] font-semibold text-slate-950 dark:text-white"
+                        className="min-w-0 flex-1 h-11 px-4 bg-transparent outline-none text-[14px] font-semibold text-slate-400 dark:text-slate-500 cursor-not-allowed"
                       />
-                      <span className="hidden sm:block border-l border-slate-200 px-3 text-[12px] font-bold text-slate-400 dark:border-[#303134] dark:text-slate-500">
+                      <span className="hidden sm:block border-l border-slate-200 px-3 text-[12px] font-bold text-slate-300 dark:border-[#303134] dark:text-slate-600">
                         .{rootHost}
                       </span>
                     </div>
                   </div>
-                  <div className="rounded-2xl border border-slate-200 bg-white px-4 py-2.5 text-[12px] font-bold text-slate-600 dark:border-[#303134] dark:bg-[#131314] dark:text-[#C4C7C5]">
-                    {publicUrl}
-                  </div>
                 </div>
-
-                {(
-                  <div className={cn(
-                    "flex items-center gap-2 rounded-xl px-3 py-2 text-[11px] font-semibold leading-relaxed",
-                    slugChangesRemaining > 0
-                      ? "bg-white/60 text-slate-500 dark:bg-[#131314]/50 dark:text-[#C4C7C5]"
-                      : "bg-amber-500/5 text-amber-600/80 dark:text-amber-400/80"
-                  )}>
-                    <AlertCircle size={14} className="shrink-0 opacity-60" />
-                    <span>
-                      {slugChangesRemaining > 0
-                        ? (locale === 'id'
-                          ? `Paket ${activePlanId} masih punya ${slugChangesRemaining} kesempatan edit link toko.`
-                          : `${activePlanId} plan has ${slugChangesRemaining} store-link edits left.`)
-                        : (locale === 'id'
-                          ? `Batas edit link toko paket ${activePlanId} sudah habis.`
-                          : `${activePlanId} store-link edit limit has been used.`)}
-                    </span>
-                  </div>
-                )}
-
-                {slugLocked && (
-                  <div className="rounded-xl bg-red-500/5 border border-red-500/10 px-3 py-2 text-[11px] font-semibold text-red-400 dark:text-red-400/80">
-                    {locale === 'id'
-                      ? 'Link baru tidak bisa disimpan karena batas edit paket sudah habis.'
-                      : 'The new link cannot be saved because the plan edit limit is used.'}
-                  </div>
-                )}
               </div>
 
               <div className="space-y-1.5">
@@ -422,7 +396,7 @@ export function OwnerCustomization({
               <button
                 type="button"
                 onClick={handleSaveProfile}
-                disabled={isSavingProfile || slugLocked}
+                disabled={isSavingProfile}
                 className="h-10 px-6 rounded-xl bg-blue-500 hover:bg-blue-600 text-white dark:bg-[#A8C7FA] dark:text-slate-900 dark:hover:bg-[#8AB4F8] font-black text-[11px] transition-all active:scale-[0.98] shadow-sm cursor-pointer disabled:opacity-40"
               >
                 {isSavingProfile ? 'Saving...' : (locale === 'id' ? 'Simpan Perubahan' : 'Save Changes')}
@@ -477,7 +451,7 @@ export function OwnerCustomization({
               <button
                 type="button"
                 onClick={handleSaveProfile}
-                disabled={isSavingProfile || slugLocked}
+                disabled={isSavingProfile}
                 className="h-10 px-5 rounded-xl bg-blue-500 hover:bg-blue-600 text-white dark:bg-[#A8C7FA] dark:text-slate-900 dark:hover:bg-[#8AB4F8] font-black text-xs transition-all active:scale-[0.98] cursor-pointer shadow-sm disabled:opacity-40"
               >
                 {isSavingProfile ? 'Saving...' : (locale === 'id' ? 'Terapkan Warna' : 'Apply Accent Color')}

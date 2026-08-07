@@ -76,8 +76,6 @@ var import_supabase_js = require("@supabase/supabase-js");
 var import_genai = require("@google/genai");
 var import_crypto = require("crypto");
 var import_ws = __toESM(require("ws"));
-(0, import_dotenv.config)({ path: ".env.local" });
-(0, import_dotenv.config)({ path: ".env.production" });
 (0, import_dotenv.config)();
 var ai = process.env.GEMINI_API_KEY ? new import_genai.GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY }) : null;
 if (!ai) {
@@ -1129,7 +1127,7 @@ async function startServer() {
       user_name: userName,
       rating: normalizedRating,
       comment: String(comment ?? "").trim()
-    }, { onConflict: "service_id,user_id" });
+    }, { onConflict: "id" });
     if (error) return res.status(500).json({ error: error.message });
     broadcastUpdate();
     res.json({ success: true });
@@ -1460,6 +1458,32 @@ PENTING:
     await syncBusinessQueueStats(businessId);
     broadcastUpdate();
     res.json({ success: true, called: next ? mapQueue(next) : null });
+  });
+  app.post("/api/owner/call-specific", async (req, res) => {
+    const { businessId, queueId } = req.body;
+    const ownerContext = await requireBusinessOwner(req, res, businessId);
+    if (!ownerContext) return;
+    await supabase.from("queues").update({ status: "ongoing" }).eq("business_id", businessId).eq("status", "calling");
+    const { data: target } = await supabase.from("queues").select("*").eq("id", queueId).eq("business_id", businessId).single();
+    if (!target) return res.status(404).json({ error: "Queue entry not found." });
+    const { error: callError } = await supabase.from("queues").update({ status: "calling", called_at: (/* @__PURE__ */ new Date()).toISOString() }).eq("id", target.id);
+    if (callError) {
+      await supabase.from("queues").update({ status: "calling" }).eq("id", target.id);
+    }
+    await supabase.from("businesses").update({ current_number: target.queue_number }).eq("id", businessId);
+    await supabase.from("messages").insert({
+      id: v4_default(),
+      user_id: target.user_id,
+      business_id: businessId,
+      sender: "business",
+      text: `Nomor antrean Anda #${target.queue_number} sedang dipanggil! Silakan menuju ke counter. / Your queue number #${target.queue_number} is being called! Please proceed to the counter.`,
+      type: "notification",
+      related_id: target.id,
+      read: false
+    });
+    await syncBusinessQueueStats(businessId);
+    broadcastUpdate();
+    res.json({ success: true, called: mapQueue(target) });
   });
   app.post("/api/owner/queues/reorder", async (req, res) => {
     const { businessId, queueIds } = req.body;

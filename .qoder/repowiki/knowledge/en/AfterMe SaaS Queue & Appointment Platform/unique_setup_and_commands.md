@@ -1,0 +1,3 @@
+- **Development**: Run `npm run dev` which starts the Express server via `tsx` for hot-reloading.
+- **Production Build**: `npm run build` compiles the Vite frontend and bundles `server.ts` into `app.js` using esbuild.
+- **Deployment**: Includes `Dockerfile` for containerized deployment and `deploy.sh` for cPanel/standard server deployment. Requires setting `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, and optionally `GEMINI_API_KEY` and Midtrans credentials.

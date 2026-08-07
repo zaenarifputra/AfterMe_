@@ -86,11 +86,11 @@ export function BusinessDetail({ business, onBack, onJoined, onChat, showBack = 
         </button>
       )}
 
-      <div className="flex flex-col lg:flex-row gap-12">
+      <div className="flex flex-col lg:flex-row gap-8 lg:gap-12">
         {/* Left Column */}
-        <div className="flex-1 space-y-8">
+        <div className="flex-1 space-y-6 lg:space-y-8">
           {/* Main Image */}
-          <div className="w-full h-[320px] rounded-[32px] overflow-hidden">
+          <div className="w-full h-[200px] sm:h-[260px] lg:h-[320px] rounded-[24px] sm:rounded-[32px] overflow-hidden">
             <img 
               src={business.imageUrl} 
               alt={business.name} 
@@ -101,8 +101,8 @@ export function BusinessDetail({ business, onBack, onJoined, onChat, showBack = 
 
           {/* Header Info */}
           <div>
-            <div className="flex justify-between items-start mb-3">
-              <h1 className="text-[32px] font-bold tracking-tight">{business.name}</h1>
+            <div className="flex flex-col sm:flex-row justify-between items-start gap-3 mb-3">
+              <h1 className="text-[24px] sm:text-[32px] font-bold tracking-tight">{business.name}</h1>
               <div className="flex gap-2">
                 <button 
                   onClick={() => toggleFavorite(business.id)}
@@ -125,7 +125,7 @@ export function BusinessDetail({ business, onBack, onJoined, onChat, showBack = 
                 </button>
               </div>
             </div>
-            <div className="flex items-center gap-6 text-sm text-gray-500 font-medium mb-6">
+            <div className="flex flex-wrap items-center gap-4 sm:gap-6 text-sm text-gray-500 font-medium mb-4 sm:mb-6">
               <div className="flex items-center gap-1.5 text-yellow-500 font-bold">
                 <Star size={16} className="fill-yellow-500" />
                 {reviewCount > 0
@@ -136,14 +136,14 @@ export function BusinessDetail({ business, onBack, onJoined, onChat, showBack = 
                 <MapPin size={16} /> {business.address}
               </div>
             </div>
-            <p className="text-[16px] text-gray-600 dark:text-[#C4C7C5] leading-relaxed">
+            <p className="text-[14px] sm:text-[16px] text-gray-600 dark:text-[#C4C7C5] leading-relaxed">
               {business.description}
             </p>
           </div>
 
           {/* Stats Row */}
-          <div className="flex flex-wrap gap-4">
-            <div className="flex-1 min-w-[140px] bg-blue-50/50 dark:bg-blue-900/10 border border-blue-100 dark:border-blue-900/30 rounded-2xl p-5">
+          <div className="grid grid-cols-1 sm:flex sm:flex-wrap gap-3 sm:gap-4">
+            <div className="flex-1 min-w-[120px] sm:min-w-[140px] bg-blue-50/50 dark:bg-blue-900/10 border border-blue-100 dark:border-blue-900/30 rounded-2xl p-4 sm:p-5">
               <div className="text-blue-600 dark:text-blue-400 text-xs font-bold mb-1 flex items-center gap-1">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
                 {tr('queue.estTime')}
@@ -153,7 +153,7 @@ export function BusinessDetail({ business, onBack, onJoined, onChat, showBack = 
               </div>
             </div>
             
-            <div className="flex-1 min-w-[140px] bg-gray-50 dark:bg-[#1E1F20] border border-gray-100 dark:border-[#444746] rounded-2xl p-5">
+            <div className="flex-1 min-w-[120px] sm:min-w-[140px] bg-gray-50 dark:bg-[#1E1F20] border border-gray-100 dark:border-[#444746] rounded-2xl p-4 sm:p-5">
               <div className="text-gray-500 dark:text-[#C4C7C5] text-xs font-bold mb-1 flex items-center gap-1">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
                 {locale === 'id' ? 'Menunggu' : 'Waiting'}
@@ -163,7 +163,7 @@ export function BusinessDetail({ business, onBack, onJoined, onChat, showBack = 
               </div>
             </div>
 
-            <div className="flex-1 min-w-[140px] bg-gray-50 dark:bg-[#1E1F20] border border-gray-100 dark:border-[#444746] rounded-2xl p-5">
+            <div className="flex-1 min-w-[120px] sm:min-w-[140px] bg-gray-50 dark:bg-[#1E1F20] border border-gray-100 dark:border-[#444746] rounded-2xl p-4 sm:p-5">
               <div className="text-gray-500 dark:text-[#C4C7C5] text-xs font-bold mb-1">Status</div>
               <div className="flex items-center gap-2 mt-2">
                 <div className="w-2.5 h-2.5 rounded-full bg-green-500" />
@@ -210,7 +210,7 @@ export function BusinessDetail({ business, onBack, onJoined, onChat, showBack = 
           {business.images && business.images.length > 0 && (
             <div>
               <h2 className="text-[20px] font-bold mb-4">{locale === 'id' ? 'Galeri' : 'Gallery'}</h2>
-              <div className="grid grid-cols-3 gap-4">
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4">
                 {business.images.slice(0, 3).map((img, idx) => (
                   <div key={idx} className="aspect-square rounded-2xl overflow-hidden">
                     <img 
@@ -321,7 +321,7 @@ export function BusinessDetail({ business, onBack, onJoined, onChat, showBack = 
 
         {/* Right Column (Sticky) */}
         <div className="w-full lg:w-[380px] shrink-0">
-          <div className="sticky top-[100px] bg-white dark:bg-[#1E1F20] rounded-3xl p-6 shadow-[0_8px_30px_rgb(0,0,0,0.08)] border border-gray-100 dark:border-[#444746]">
+          <div className="lg:sticky lg:top-[100px] bg-white dark:bg-[#1E1F20] rounded-2xl sm:rounded-3xl p-4 sm:p-6 shadow-[0_8px_30px_rgb(0,0,0,0.08)] border border-gray-100 dark:border-[#444746]">
             <h2 className="text-[18px] font-bold mb-6">{locale === 'id' ? 'Bergabung Antrian' : 'Join Queue'}</h2>
             
             {/* Wait Card */}

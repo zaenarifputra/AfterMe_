@@ -88,7 +88,7 @@ export function MessagesPage({ onSelectBusiness, initialChatId }: MessagesPagePr
   );
 
   return (
-    <div className="w-full max-w-[1200px] mx-auto h-[calc(100vh-120px)] md:h-[calc(100vh-100px)] flex bg-white dark:bg-[#1E1F20] border-t border-b md:border border-gray-100 dark:border-[#444746] md:rounded-2xl overflow-hidden shadow-sm transition-all">
+    <div className="w-full max-w-[1200px] mx-auto h-[calc(100vh-100px)] md:h-[calc(100vh-100px)] lg:h-[calc(100vh-90px)] flex bg-white dark:bg-[#1E1F20] border-t border-b md:border border-gray-100 dark:border-[#444746] md:rounded-2xl overflow-hidden shadow-sm transition-all">
       {/* Left Sidebar */}
       <div className={cn(
         "w-full md:w-[320px] border-r border-gray-100 dark:border-[#444746] flex flex-col h-full bg-white dark:bg-[#131314] shrink-0",

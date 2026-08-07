@@ -1,7 +1,5 @@
 import { config } from 'dotenv';
-config({ path: '.env.local' });
-config({ path: '.env.production' }); // fallback for production deployments
-config(); // fallback ke .env jika ada
+config(); // loads .env file
 import express, { type Request, type Response } from 'express';
 import path from 'path';
 import { v4 as uuidv4 } from 'uuid';
@@ -1461,6 +1459,9 @@ async function startServer() {
     if (!service) return res.status(404).json({ error: 'Layanan/menu tidak ditemukan di toko ini.' });
 
     const userName = authUser.user_metadata?.full_name || authUser.user_metadata?.name || authUser.email?.split('@')[0] || 'User';
+    // Use onConflict: 'id' because the reviews table has a partial unique index
+    // on (service_id, user_id) WHERE user_id IS NOT NULL, which cannot be used
+    // as a standard ON CONFLICT target in PostgreSQL.
     const { error } = await supabase.from('reviews').upsert({
       id: `${req.params.sid}_${authUser.id}`,
       service_id: req.params.sid,
@@ -1468,7 +1469,7 @@ async function startServer() {
       user_name: userName,
       rating: normalizedRating,
       comment: String(comment ?? '').trim(),
-    }, { onConflict: 'service_id,user_id' });
+    }, { onConflict: 'id' });
     if (error) return res.status(500).json({ error: error.message });
     broadcastUpdate();
     res.json({ success: true });
@@ -1999,6 +2000,64 @@ PENTING:
     await syncBusinessQueueStats(businessId);
     broadcastUpdate();
     res.json({ success: true, called: next ? mapQueue(next) : null });
+  });
+
+  // ── Owner: POST /api/owner/call-specific ────────────────
+  app.post('/api/owner/call-specific', async (req, res) => {
+    const { businessId, queueId } = req.body;
+    const ownerContext = await requireBusinessOwner(req as AuthedRequest, res, businessId);
+    if (!ownerContext) return;
+
+    // Mark current 'calling' as 'ongoing'
+    await supabase
+      .from('queues')
+      .update({ status: 'ongoing' })
+      .eq('business_id', businessId)
+      .eq('status', 'calling');
+
+    // Get the specific queue
+    const { data: target } = await supabase
+      .from('queues')
+      .select('*')
+      .eq('id', queueId)
+      .eq('business_id', businessId)
+      .single();
+
+    if (!target) return res.status(404).json({ error: 'Queue entry not found.' });
+
+    // Update target to 'calling'
+    const { error: callError } = await supabase
+      .from('queues')
+      .update({ status: 'calling', called_at: new Date().toISOString() })
+      .eq('id', target.id);
+    if (callError) {
+      await supabase
+        .from('queues')
+        .update({ status: 'calling' })
+        .eq('id', target.id);
+    }
+
+    // Update business current_number
+    await supabase
+      .from('businesses')
+      .update({ current_number: target.queue_number })
+      .eq('id', businessId);
+
+    // Send notification message to user
+    await supabase.from('messages').insert({
+      id: uuidv4(),
+      user_id: target.user_id,
+      business_id: businessId,
+      sender: 'business',
+      text: `Nomor antrean Anda #${target.queue_number} sedang dipanggil! Silakan menuju ke counter. / Your queue number #${target.queue_number} is being called! Please proceed to the counter.`,
+      type: 'notification',
+      related_id: target.id,
+      read: false,
+    });
+
+    await syncBusinessQueueStats(businessId);
+    broadcastUpdate();
+    res.json({ success: true, called: mapQueue(target) });
   });
 
   // ── Owner: POST /api/owner/queues/reorder ───────────────

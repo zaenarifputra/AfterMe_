@@ -1,0 +1,1 @@
+A multi-tenant SaaS application for managing business queues, appointments, and customer interactions with real-time updates and owner dashboards.

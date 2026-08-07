@@ -1,8 +1,9 @@
 import { Card, Button } from '../../components/ui/Base';
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts';
-import { Sparkles, Download, CircleUser, TrendingUp, Sparkle, Award } from 'lucide-react';
+import { Sparkles, Download, TrendingUp, Award, Users } from 'lucide-react';
 import type { Business, QueueItem } from '../../types';
 import { cn } from '../../lib/utils';
+import { useMemo } from 'react';
 
 interface OwnerReportsProps {
   locale: 'en' | 'id';
@@ -31,6 +32,23 @@ export function OwnerReports({
   handleDownloadCSV,
   handleSimulateWalkin
 }: OwnerReportsProps) {
+  // Compute real service popularity from queue history
+  const servicePopularity = useMemo(() => {
+    const serviceCounts: Record<string, number> = {};
+    const completedQueues = historyQueues.filter(q => q.status === 'completed');
+    completedQueues.forEach(q => {
+      (q.services || []).forEach(sId => {
+        serviceCounts[sId] = (serviceCounts[sId] || 0) + 1;
+      });
+    });
+    const totalServices = Object.values(serviceCounts).reduce((a, b) => a + b, 0) || 1;
+    return (biz.services ?? []).map(s => ({
+      name: s.name,
+      count: serviceCounts[s.id] || 0,
+      pct: Math.round(((serviceCounts[s.id] || 0) / totalServices) * 100)
+    })).sort((a, b) => b.count - a.count).slice(0, 3);
+  }, [biz.services, historyQueues]);
+
   return (
     <div className="space-y-6 animate-in fade-in-50 duration-300">
       {/* Sandbox Mock Generator Banner */}
@@ -65,12 +83,12 @@ export function OwnerReports({
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <Card className="bg-white dark:bg-[#1E1F20]/60 backdrop-blur-md border border-slate-200/80 dark:border-[#303134] p-5 shadow-sm rounded-3xl">
           <span className="text-[9px] font-black text-slate-400 dark:text-[#C4C7C5] uppercase tracking-widest block mb-1">
-            Weekly Gross Sales
+            {locale === 'id' ? 'Pendapatan Kotor' : 'Gross Revenue'}
           </span>
           <div className="text-2xl font-black text-slate-950 dark:text-white">
-            Rp{(totalGrossRevenue * 7).toLocaleString('id-ID')}
+            Rp{totalGrossRevenue.toLocaleString('id-ID')}
           </div>
-          <span className="text-[10px] font-bold text-emerald-500 block mt-1">+14.6% vs forecast</span>
+          <span className="text-[10px] font-bold text-slate-400 dark:text-[#9AA0A6] block mt-1">{locale === 'id' ? 'dari sesi selesai' : 'from completed sessions'}</span>
         </Card>
 
         <Card className="bg-white dark:bg-[#1E1F20]/60 backdrop-blur-md border border-slate-200/80 dark:border-[#303134] p-5 shadow-sm rounded-3xl">
@@ -159,48 +177,48 @@ export function OwnerReports({
             {locale === 'id' ? 'Kategori Layanan Populer' : 'Popular Service Shares'}
           </h4>
           <div className="space-y-4">
-            {(biz.services ?? []).slice(0, 3).map((s, idx) => {
-              const sharePct = 100 - (idx * 25);
-              return (
-                <div key={s.id} className="space-y-1.5">
+            {servicePopularity.length > 0 ? servicePopularity.map((s) => (
+                <div key={s.name} className="space-y-1.5">
                   <div className="flex justify-between text-xs font-bold text-slate-800 dark:text-[#E3E3E3]">
                     <span className="truncate pr-4">{s.name}</span>
-                    <span className="shrink-0">{sharePct}%</span>
+                    <span className="shrink-0">{s.pct}% ({s.count})</span>
                   </div>
                   <div className="w-full h-2 bg-slate-100 dark:bg-[#131314] rounded-full overflow-hidden">
-                    <div className="h-full bg-blue-500 dark:bg-[#A8C7FA] rounded-full transition-all duration-500" style={{ width: `${sharePct}%` }} />
+                    <div className="h-full bg-blue-500 dark:bg-[#A8C7FA] rounded-full transition-all duration-500" style={{ width: `${Math.max(s.pct, 2)}%` }} />
                   </div>
                 </div>
-              );
-            })}
+              )) : (
+                <p className="text-xs text-slate-400 dark:text-[#9AA0A6] font-semibold py-4 text-center">
+                  {locale === 'id' ? 'Belum ada data layanan.' : 'No service data yet.'}
+                </p>
+              )}
           </div>
         </Card>
 
-        {/* Staff Ratings */}
+        {/* Completion Stats */}
         <Card className="bg-white dark:bg-[#1E1F20]/60 backdrop-blur-md border border-slate-200/80 dark:border-[#303134] p-6 rounded-3xl shadow-sm">
           <h4 className="font-extrabold text-[14px] uppercase tracking-wider text-slate-950 dark:text-white mb-4 flex items-center gap-1.5">
             <Award size={16} className="text-amber-500" />
-            <span>{locale === 'id' ? 'Indeks Staff Teraktif' : 'Staff Activity Index'}</span>
+            <span>{locale === 'id' ? 'Statistik Penyelesaian' : 'Completion Stats'}</span>
           </h4>
           <div className="space-y-3">
             {[
-              { name: 'Alex M.', role: 'Senior Stylist', count: totalServedToday + 5, rating: '4.9' },
-              { name: 'Sarah K.', role: 'Color Expert', count: 12, rating: '4.8' },
-              { name: 'Mike T.', role: 'Director', count: 4, rating: '4.6' }
-            ].map((staff, idx) => (
+              { label: locale === 'id' ? 'Total Selesai' : 'Total Completed', value: totalServedToday, sub: locale === 'id' ? 'sesi selesai' : 'sessions done' },
+              { label: locale === 'id' ? 'Rata-rata Tiket' : 'Average Ticket', value: `Rp${averageTicket.toLocaleString('id-ID')}`, sub: locale === 'id' ? 'per pelanggan' : 'per customer' },
+              { label: locale === 'id' ? 'Total Antrean' : 'Total Queues', value: historyQueues.length, sub: locale === 'id' ? 'semua waktu' : 'all time' },
+            ].map((stat, idx) => (
               <div key={idx} className="flex justify-between items-center py-2 border-b border-slate-100 dark:border-[#303134] last:border-0">
                 <div className="flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-full bg-slate-50 dark:bg-[#282A2C] flex items-center justify-center text-slate-500">
-                    <CircleUser size={20} />
+                  <div className="w-8 h-8 rounded-full bg-blue-50 dark:bg-blue-500/10 flex items-center justify-center text-blue-500 dark:text-[#A8C7FA]">
+                    <Users size={18} />
                   </div>
                   <div>
-                    <div className="text-xs font-black text-slate-950 dark:text-white">{staff.name}</div>
-                    <span className="text-[10px] text-slate-400 dark:text-slate-500 font-semibold">{staff.role}</span>
+                    <div className="text-xs font-black text-slate-950 dark:text-white">{stat.label}</div>
+                    <span className="text-[10px] text-slate-400 dark:text-slate-500 font-semibold">{stat.sub}</span>
                   </div>
                 </div>
                 <div className="text-right text-xs">
-                  <div className="font-extrabold text-slate-950 dark:text-white">{staff.count} served</div>
-                  <span className="text-[10px] text-amber-500 font-black">★ {staff.rating}</span>
+                  <div className="font-extrabold text-slate-950 dark:text-white">{stat.value}</div>
                 </div>
               </div>
             ))}
